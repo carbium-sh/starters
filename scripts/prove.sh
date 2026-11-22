@@ -127,6 +127,9 @@ done < <(get env)
 # The project as a user gets it, one folder below /work so the package settings for local builds stay outside it.
 app=$starter
 mkdir -p "$run/work" "$run/pkg"
+# The helper image (the scaffold, the stand-in, scripts/probe.mjs) is fetched here: a pull inside a leg writes its
+# progress into the output that leg is read from.
+docker image inspect node:24-slim >/dev/null 2>&1 || docker pull -q node:24-slim >/dev/null || { echo 'prove: docker pull node:24-slim failed' >&2; exit 2; }
 if [ -n "$create" ]; then
   app=my-app
   if ! (cd "$repo/create-carbium-app" && npm pack --silent --pack-destination "$run/pkg") >"$run/pack.out" 2>&1; then
