@@ -1,0 +1,94 @@
+# Every starter proven by scripts/prove.sh in fresh containers, as a clone gets it and as create-carbium-app scaffolds
+# it, plus create-carbium-app's unit tests. offline: every pull request and push, with no key; the calls that would
+# reach Carbium meet the stand-in, which refuses every key. live: services.carbium.sh with the capped test key from the
+# environment live, one starter at a time, never for a pull request from a fork; the key reaches the prove step only.
+name: starters
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      starters: ${{ steps.list.outputs.starters }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: list
+        run: |
+          starters=$(git ls-files '*/starter.json' | grep -E '^[^/]+/starter\.json$' | cut -d/ -f1 | jq -Rsc 'split("\n") | map(select(. != ""))')
+          [ "$starters" != '[]' ] || { echo '::error::no starter.json in any top-level folder'; exit 1; }
+          echo "starters=$starters" >> "$GITHUB_OUTPUT"
+
+  unit:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: ['22.12', '24']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test
+        working-directory: create-carbium-app
+
+  offline:
+    needs: [list, unit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        starter: ${{ fromJSON(needs.list.outputs.starters) }}
+        from: [folder, create]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - run: scripts/prove.sh "$STARTER" --door standin ${CREATE:+--create}
+        env:
+          STARTER: ${{ matrix.starter }}
+          CREATE: ${{ matrix.from == 'create' && '1' || '' }}
+
+  live:
+    needs: [list, offline]
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: live
+    concurrency:
+      group: live
+      cancel-in-progress: false
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        starter: ${{ fromJSON(needs.list.outputs.starters) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - run: |
+          [ -n "$CARBIUM_KEY" ] || { echo '::error::CARBIUM_KEY is empty: set it in the environment live'; exit 1; }
+          scripts/prove.sh "$STARTER" --door live
+        env:
+          STARTER: ${{ matrix.starter }}
+          CARBIUM_KEY: ${{ secrets.CARBIUM_KEY }}

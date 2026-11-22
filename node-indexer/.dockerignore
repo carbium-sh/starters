@@ -1,0 +1,6 @@
+# The key and local installs never go into the image.
+.env
+.env.*
+*.key
+node_modules
+.git

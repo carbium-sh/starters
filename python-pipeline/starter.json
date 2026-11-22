@@ -1,0 +1,13 @@
+{
+  "title": "Python data pipeline",
+  "summary": "Loads a wallet's transaction history (slot, time, status, fee, SOL change) into SQLite and a CSV, adding only what is new on each run.",
+  "language": "python",
+  "image": "python:3.13-slim",
+  "plan": "FREE",
+  "env": ["CARBIUM_KEY"],
+  "install": ["pip install -r requirements.txt"],
+  "run": ["python pipeline.py"],
+  "next": ["python3 -m venv .venv && . .venv/bin/activate", "pip install -r requirements.txt", "cp .env.example .env   # then set CARBIUM_KEY: a service key (c_serv_...) from the carbium.sh dashboard, FREE plan or above", "python pipeline.py"],
+  "keyless": { "exit": 2, "match": "set CARBIUM_KEY" },
+  "keyed": { "match": "^\\{\"wallet\": \"[1-9A-HJ-NP-Za-km-z]{32,44}\", \"added\": [0-9]+, " }
+}

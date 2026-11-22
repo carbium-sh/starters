@@ -1,0 +1,14 @@
+{
+  "title": "Wallet notifier",
+  "summary": "Posts one Discord or Slack line, with a link, for each transaction of up to 10 wallets you watch over a WebSocket.",
+  "language": "python",
+  "image": "python:3.13-slim",
+  "plan": "FREE",
+  "env": ["CARBIUM_KEY"],
+  "install": ["pip install -r requirements.txt"],
+  "run": ["python notifier.py"],
+  "next": ["python3 -m venv .venv && . .venv/bin/activate", "pip install -r requirements.txt", "cp .env.example .env   # then set CARBIUM_KEY (a service key from the carbium.sh dashboard) and WATCH_ADDRESSES", "python notifier.py"],
+  "keyless": { "exit": 2, "match": "set CARBIUM_KEY" },
+  "keyed": { "match": "^watching [1-9A-HJ-NP-Za-km-z]{32,44} [0-9]+\\.[0-9]{9} SOL at slot [0-9]+" },
+  "long_running": true
+}

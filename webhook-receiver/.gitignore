@@ -1,0 +1,7 @@
+/carbium-webhook-receiver
+.env
+.env.*
+!.env.example
+*.key
+*keypair*
+*secret*

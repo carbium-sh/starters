@@ -1,0 +1,14 @@
+{
+  "title": "Rust stream",
+  "summary": "Prints each slot, and each transaction that touches the watched accounts, from Carbon Stream as one JSON line on stdout.",
+  "language": "rust",
+  "image": "rust:1.100.0-trixie",
+  "plan": "DEV",
+  "env": ["CARBIUM_KEY"],
+  "install": ["cargo build"],
+  "run": ["cargo run --quiet"],
+  "next": ["cp .env.example .env   # then set CARBIUM_KEY: a service key with the grpc scope, DEV plan or above", "cargo run"],
+  "keyless": { "exit": 1, "match": "stopped: auth: api_key must be the full service key" },
+  "keyed": { "match": "\\{\"type\":\"slot\",\"slot\":[0-9]+" },
+  "long_running": true
+}

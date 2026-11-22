@@ -1,0 +1,22 @@
+# create-carbium-app
+
+Starts a project on Carbium's Solana services from one of the [Carbium starters](https://github.com/carbium-sh/starters).
+
+```sh
+npm create carbium-app@latest my-app -- --template node-indexer
+pnpm create carbium-app my-app --template node-indexer
+bun create carbium-app my-app --template node-indexer
+```
+
+```
+create-carbium-app [folder] [-t|--template <name>] [-h|--help] [-v|--version]
+```
+
+npm needs the `--` before `--template`. In a terminal it asks for a missing folder or template; elsewhere a missing
+template is an error that lists them. It copies the starter into a new, empty folder, refuses one that has anything in
+it, and prints the next steps for your package manager. It never installs, runs git, overwrites a file or writes a key.
+It needs Node 22.12 or later and has no dependencies.
+
+`--help` lists the templates. Each one's README is in its folder in the starters repo.
+
+MIT

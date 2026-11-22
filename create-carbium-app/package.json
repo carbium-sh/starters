@@ -1,0 +1,19 @@
+{
+  "name": "create-carbium-app",
+  "version": "0.1.0",
+  "description": "Start a project on Carbium's Solana services from one of the Carbium starters",
+  "license": "MIT",
+  "type": "module",
+  "keywords": ["carbium", "solana", "create", "starter", "template", "scaffold"],
+  "repository": { "type": "git", "url": "git+https://github.com/carbium-sh/starters.git", "directory": "create-carbium-app" },
+  "homepage": "https://github.com/carbium-sh/starters#readme",
+  "bugs": "https://github.com/carbium-sh/starters/issues",
+  "bin": { "create-carbium-app": "./bin.mjs" },
+  "files": ["bin.mjs", "templates", "LICENSE"],
+  "engines": { "node": ">=22.12" },
+  "publishConfig": { "access": "public" },
+  "scripts": {
+    "prepack": "node scripts/copy-templates.mjs",
+    "test": "node scripts/copy-templates.mjs && node --test test/scaffold.test.mjs"
+  }
+}

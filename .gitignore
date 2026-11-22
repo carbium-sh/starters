@@ -1,0 +1,27 @@
+# Whitelist: everything is ignored unless allowed below. A new top-level path needs an allow line before its first commit.
+/*
+!/.gitignore
+!/.github/
+!/hooks/
+!/scripts/
+!/LICENSE
+!/README.md
+!/create-carbium-app/
+!/nextjs-dapp/
+!/node-indexer/
+!/python-pipeline/
+!/rust-stream/
+!/wallet-notifier/
+!/webhook-receiver/
+
+# Denies last (they win over the allows above).
+node_modules/
+.env*
+*.env
+!.env.example
+*.key
+*secret*
+*keypair*
+*.local.*
+*.tgz
+/create-carbium-app/templates/

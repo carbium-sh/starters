@@ -1,0 +1,30 @@
+# Postgres and the indexer: docker compose up --build. CARBIUM_KEY comes from your shell or from .env beside this file.
+services:
+  db:
+    image: postgres:19
+    environment:
+      # No password: the database is reachable only on the internal network below, and no port is published.
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - pgdata:/var/lib/postgresql
+    networks: [internal]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 2s
+      retries: 30
+  indexer:
+    build: .
+    environment:
+      CARBIUM_KEY: ${CARBIUM_KEY:?set CARBIUM_KEY in your shell or in .env}
+      PROGRAM_ID: ${PROGRAM_ID:-}
+      DATABASE_URL: postgres://postgres@db:5432/postgres
+    networks: [internal, default]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: on-failure:3
+networks:
+  internal:
+    internal: true
+volumes:
+  pgdata:

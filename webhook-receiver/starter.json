@@ -1,0 +1,15 @@
+{
+  "title": "Go webhook receiver",
+  "summary": "Receives Carbium webhook deliveries, checks each signature over the raw body, answers 200 and logs one JSON line per transaction.",
+  "language": "go",
+  "image": "golang:1.27",
+  "plan": "DEV",
+  "env": ["CARBIUM_WEBHOOK_SECRET"],
+  "install": ["go mod tidy", "go build"],
+  "run": ["./carbium-webhook-receiver"],
+  "next": ["go mod tidy && go build", "cp .env.example .env   # then set CARBIUM_WEBHOOK_SECRET: the webhook's whsec_ secret, shown once when you create the webhook (DEV plan or above)", "./carbium-webhook-receiver"],
+  "keyless": { "exit": 2, "match": "set CARBIUM_WEBHOOK_SECRET" },
+  "deliver": { "path": "/webhooks/carbium", "match": "\"test\":true,.*\"webhookId\":\"evt_prove_", "refused": "\"refused\":\"no_match\"" },
+  "keyed": { "match": "^listening on :[0-9]+, POST /webhooks/carbium" },
+  "long_running": true
+}

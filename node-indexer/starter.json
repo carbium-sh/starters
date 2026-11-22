@@ -1,0 +1,15 @@
+{
+  "title": "Node indexer",
+  "summary": "Streams every transaction that touches one program from Carbon Stream into Postgres, with a backfill over RPC at start and after a gap.",
+  "language": "node",
+  "image": "node:24-alpine",
+  "plan": "DEV",
+  "env": ["CARBIUM_KEY"],
+  "install": ["npm install"],
+  "run": ["npm start"],
+  "next": ["cp .env.example .env   # then set CARBIUM_KEY: a service key with the grpc and rpc scopes, DEV plan or above", "docker compose up --build", "# or, with your own Postgres: set DATABASE_URL in .env, then", "npm install", "npm start"],
+  "sidecars": ["postgres"],
+  "keyless": { "exit": 1, "match": "stopped: auth: apiKey must be the full service key" },
+  "keyed": { "match": "tx [0-9]+ [1-9A-HJ-NP-Za-km-z]{32,88} (ok|failed)" },
+  "long_running": true
+}

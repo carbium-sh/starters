@@ -1,0 +1,15 @@
+{
+  "title": "Next.js dapp",
+  "summary": "A Next.js page that connects a browser wallet, shows its SOL and tokens with USD values, quotes a swap and has the server build the unsigned transaction that the wallet signs and sends.",
+  "language": "node",
+  "image": "node:24-slim",
+  "plan": "FREE",
+  "env": ["CARBIUM_KEY"],
+  "install": ["npm install", "npm run build"],
+  "run": ["npm start"],
+  "next": ["npm install", "cp .env.example .env   # then set CARBIUM_KEY: a service key (c_serv_...) from the carbium.sh dashboard, FREE plan or above", "npm run dev", "# then open http://localhost:3000 and connect your wallet"],
+  "long_running": true,
+  "request": "/api/portfolio?owner=MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr",
+  "keyless": { "status": 500, "match": "set CARBIUM_KEY in \\.env" },
+  "keyed": { "status": 200, "match": "\"solUsd\":[0-9.]+,\"tokens\":\\[" }
+}
