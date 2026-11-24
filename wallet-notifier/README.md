@@ -58,6 +58,9 @@ Lines go to the chat one at a time, in the order they came. When the chat answer
 `NOTIFY_URL` holds the chat webhook's token: keep it in the environment or `.env`, never in code. The notifier never
 prints it.
 
+To update the SDK: `pip install -U -r requirements.txt`. Once this folder is its own repository on GitHub, Dependabot
+checks its packages weekly and opens a pull request for each update (`.github/dependabot.yml`).
+
 ## Costs and limits
 
 - Each subscription costs 25 credits when it is accepted, again after each reconnect, plus 20 credits per MiB the

@@ -63,6 +63,9 @@ transaction the service no longer holds is stored with its slot, time and status
 | `WALLET` | an example wallet | The wallet whose history is read |
 | `LIMIT` | `10` | How many transactions one run reads |
 
+To update the SDK: `pip install -U -r requirements.txt`. Once this folder is its own repository on GitHub, Dependabot
+checks its packages weekly and opens a pull request for each update (`.github/dependabot.yml`).
+
 ## Costs and limits
 
 - Each `getSignaturesForAddress` page and each `getTransaction` costs 55 credits. A first run with `LIMIT` 10 makes

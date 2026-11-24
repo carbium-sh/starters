@@ -19,4 +19,7 @@ It needs Node 22.12 or later and has no dependencies.
 
 `--help` lists the templates. Each one's README is in its folder in the starters repo.
 
+A project made from a starter updates its SDK with the command in its README. Each starter carries
+`.github/dependabot.yml`, so once the project is on GitHub, Dependabot opens the update pull requests.
+
 MIT

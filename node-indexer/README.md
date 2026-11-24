@@ -76,6 +76,9 @@ arrived yet to resume from, the indexer backfills once the stream is live again,
 | `PROGRAM_ID` | The program (or any account) to index. Empty means the Memo program. |
 | `DATABASE_URL` | Postgres to write to. Compose sets it for you. |
 
+To update the SDK: `npm install @carbium/sdk@latest`. Once this folder is its own repository on GitHub, Dependabot
+checks its packages weekly and opens a pull request for each update (`.github/dependabot.yml`).
+
 ## Costs and limits
 
 - Opening the stream costs 25 credits. A stream that delivers nothing is not charged.

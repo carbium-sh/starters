@@ -84,6 +84,9 @@ the `das` and `quote` scopes, and set `CARBIUM_KEY` in your host's environment s
 key, so on FREE the deployed app uses that key. A separate key for each deployment needs a plan that allows more keys
 (DEV allows 5).
 
+To update the SDK: `npm install @carbium/sdk@latest`. Once this folder is its own repository on GitHub, Dependabot
+checks its packages weekly and opens a pull request for each update (`.github/dependabot.yml`).
+
 ## Costs and limits
 
 - One wallet read costs 1 credit (`getAssetsByOwner`). The SOL balance it adds costs nothing. DAS calls on FREE run at

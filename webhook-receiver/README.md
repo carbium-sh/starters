@@ -66,6 +66,9 @@ signature and status only, marked `"truncated":true`. The test event has slot 0 
 Put your own work after the 200 in `ServeHTTP`. Keep it short, or hand it to a queue: a delivery not answered within
 15 s counts as failed.
 
+To update the SDK: `go get github.com/carbium-sh/carbium-go@latest`. Once this folder is its own repository on GitHub,
+Dependabot checks its packages weekly and opens a pull request for each update (`.github/dependabot.yml`).
+
 ## Costs and limits
 
 - Each delivered event costs 1 credit, a delivered test event too.

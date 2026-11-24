@@ -145,10 +145,11 @@ test('when npm packs, a starter change not committed, or a commit the leak check
   assert.equal(leaked.status, 1); assert.match(leaked.stderr, /leak-check\.sh HEAD refused/)
 })
 
-test('the published tarball carries each _gitignore and no .env or node_modules', () => {
+test('the published tarball carries every committed starter file, each .gitignore as _gitignore, and no .env or node_modules', () => {
   // Through a shell: npm is npm.cmd on Windows.
   const [{ files }] = JSON.parse(execSync('npm pack --dry-run --json --ignore-scripts', { cwd: pkg, encoding: 'utf8' }))
   const paths = files.map((f) => f.path)
-  for (const name of names) assert.ok(paths.includes(`templates/${name}/_gitignore`), name)
+  const committed = execFileSync('git', ['ls-files', ...names.map((n) => `${n}/`)], { cwd: repo, encoding: 'utf8' }).split('\n').filter(Boolean)
+  for (const file of committed) assert.ok(paths.includes(`templates/${file.replace(/(^|\/)\.gitignore$/, '$1_gitignore')}`), file)
   assert.ok(!paths.some((p) => /(^|\/)(\.env|node_modules|\.gitignore)(\/|$)/.test(p)), paths.join('\n'))
 })

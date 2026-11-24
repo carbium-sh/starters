@@ -62,6 +62,9 @@ A key, plan or request refusal stops the stream: the program prints `stopped: â€
 | `CARBIUM_KEY` | Your service key. Read from the environment or `.env`. |
 | `ACCOUNTS` | Comma-separated accounts or programs to watch. Empty means the Memo program. |
 
+To update the SDK: `cargo update -p carbium`. Once this folder is its own repository on GitHub, Dependabot checks its
+packages weekly and opens a pull request for each update (`.github/dependabot.yml`).
+
 ## Costs and limits
 
 - Opening the stream costs 25 credits. A stream that delivers nothing is not charged.
