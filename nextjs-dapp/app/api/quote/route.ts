@@ -13,6 +13,8 @@ export async function POST(request: Request) {
     })
     return {
       quoteId: quote.quoteId,
+      inputMint: quote.inputMint,
+      outputMint: quote.outputMint,
       inAmount: quote.srcAmountIn,
       outAmount: quote.destAmountOut,
       minAmountOut: quote.minAmountOut,

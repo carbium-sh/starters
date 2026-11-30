@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { createClient, getBase58Decoder, getBase64Encoder, getTransactionDecoder, signAndSendTransactionWithSigners } from '@solana/kit'
 import { walletSigner } from '@solana/kit-plugin-wallet'
 import { useConnect, useConnectedWallet, useDisconnect, useIsWalletReady, useWallets } from '@solana/kit-plugin-wallet/react'
+import { swapRefusals } from '@carbium/sdk'
 import { CarbiumTokens } from '@carbium/sdk/tokens'
 
 // Wallet Standard discovery on mainnet, for wallets that can sign and send (the wallet submits the transaction itself).
@@ -23,7 +24,7 @@ type Portfolio = {
   tokens: Array<{ mint: string; symbol: string; balance: number; decimals: number; usd: number | null }>
   others: number
 }
-type Quote = { quoteId: string; inAmount: string; outAmount: string; minAmountOut: string; route: string[] }
+type Quote = { quoteId: string; inputMint: string; outputMint: string; inAmount: string; outAmount: string; minAmountOut: string; route: string[] }
 
 async function api<T>(path: string, body?: object): Promise<T> {
   const init = body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }
@@ -96,9 +97,11 @@ export default function Page() {
     run(async () => {
       if (!quote || !owner || !connected?.signer) throw new Error('connect a wallet that can sign')
       const { transaction } = await api<{ transaction: string }>('/api/swap', { quoteId: quote.quoteId, userPubkey: owner })
+      // Refuse a transaction that does more than this quote: another signer, an added instruction, another input, a lower
+      // floor or a route leg that spends more than its share. The wallet's prompt then shows what it changes in your balances.
+      const why = swapRefusals(transaction, { user: owner, quote: { srcAmountIn: quote.inAmount, minAmountOut: quote.minAmountOut, inputMint: quote.inputMint, outputMint: quote.outputMint } })
+      if (why.length) throw new Error(`not signed: ${why.join('; ')}`)
       const tx = getTransactionDecoder().decode(getBase64Encoder().encode(transaction))
-      // Refuse a transaction that asks for any signer other than the connected wallet.
-      if (Object.keys(tx.signatures).join() !== owner) throw new Error('the built transaction asks for another signer')
       // The wallet shows the transaction, then signs and sends it itself. A rejected prompt sends nothing.
       const sent = await signAndSendTransactionWithSigners([connected.signer], tx)
       setQuote(undefined)

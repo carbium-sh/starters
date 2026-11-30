@@ -9,7 +9,7 @@
     "start": "next start"
   },
   "dependencies": {
-    "@carbium/sdk": "^0.1.0",
+    "@carbium/sdk": "^0.1.4",
     "@solana/kit": "8.6.0",
     "@solana/kit-plugin-wallet": "0.23.0",
     "@solana/react": "8.6.0",

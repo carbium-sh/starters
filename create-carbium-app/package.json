@@ -1,6 +1,6 @@
 {
   "name": "create-carbium-app",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Start a project on Carbium's Solana services from one of the Carbium starters",
   "license": "MIT",
   "type": "module",
