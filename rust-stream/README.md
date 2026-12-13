@@ -67,7 +67,7 @@ packages weekly and opens a pull request for each update (`.github/dependabot.ym
 
 ## Costs and limits
 
-- Opening the stream costs 25 credits. A stream that delivers nothing is not charged.
+- Opening the stream costs 1 credit. A stream that delivers nothing is not charged.
 - Data costs 20 credits per MiB the program reads.
 - DEV allows 5 streams at once per account, across all its keys. The program holds one.
 - Updates wait in a queue of 32. A reader that takes nothing for 10 s is cut, so keep slow work off the loop.

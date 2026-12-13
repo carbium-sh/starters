@@ -81,9 +81,9 @@ checks its packages weekly and opens a pull request for each update (`.github/de
 
 ## Costs and limits
 
-- Opening the stream costs 25 credits. A stream that delivers nothing is not charged.
+- Opening the stream costs 1 credit. A stream that delivers nothing is not charged.
 - Data costs 20 credits per MiB the indexer reads.
-- Each backfill is one `getSignaturesForAddress` call, 55 credits. It runs at start and after each reconnect that does
+- Each backfill is one `getSignaturesForAddress` call, 1 credit. It runs at start and after each reconnect that does
   not resume; during an outage before the first transaction, that is once per reconnect attempt.
 - DEV allows 5 streams at once per account, across all its keys. The indexer holds one.
 - A backfill reads only the newest 1000 signatures. A longer gap leaves the older ones out.

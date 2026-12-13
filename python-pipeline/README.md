@@ -68,8 +68,8 @@ checks its packages weekly and opens a pull request for each update (`.github/de
 
 ## Costs and limits
 
-- Each `getSignaturesForAddress` page and each `getTransaction` costs 55 credits. A first run with `LIMIT` 10 makes
-  11 calls, 605 credits.
+- Each `getSignaturesForAddress` page and each `getTransaction` costs 1 credit. A first run with `LIMIT` 10 makes
+  11 calls, 11 credits.
 - On FREE each of the two methods runs at about one call every 4 seconds per account, after a burst of about 20
   calls. The client waits and tries again by itself when it is asked to slow down.
 - `getTransaction` ends at the ledger's first available block, so the oldest rows may come without a fee.

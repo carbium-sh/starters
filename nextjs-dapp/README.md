@@ -95,7 +95,7 @@ checks its packages weekly and opens a pull request for each update (`.github/de
   allows 10 a second per account, with at most 8 in flight per key.
 - FREE keys and free quote calls also share 20 requests a second per client network. For a deployed app, that is the
   server's network.
-- `prices` is a table that refreshes every 30 seconds. This app calls it once per wallet read.
+- `prices` is a table rebuilt about every 5 seconds and cached for 1 second. This app calls it once per wallet read.
 - The token API is keyless and allows 300 requests a minute per client.
 - A swap carries a 5 bps router fee inside the transaction. The wallet also pays the network fee, the priority fee and
   the rent for any token account the swap creates.

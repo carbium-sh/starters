@@ -63,9 +63,9 @@ checks its packages weekly and opens a pull request for each update (`.github/de
 
 ## Costs and limits
 
-- Each subscription costs 25 credits when it is accepted, again after each reconnect, plus 20 credits per MiB the
+- Each subscription costs 1 credit when it is accepted, again after each reconnect, plus 20 credits per MiB the
   socket delivers.
-- `getBalance` costs 1 credit per wallet at start. A catch-up after a reconnect costs 55 credits per wallet and reads
+- `getBalance` costs 1 credit per wallet at start. A catch-up after a reconnect costs 1 credit per wallet and reads
   at most 100 signatures each.
 - FREE allows 5 connections and 10 subscriptions per account. A busy wallet can fill a chat channel quickly.
 
