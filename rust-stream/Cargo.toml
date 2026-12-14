@@ -6,7 +6,7 @@ rust-version = "1.89"
 publish = false
 
 [dependencies]
-carbium = { version = "0.1", features = ["stream"] }
+carbium = { version = "0.2", features = ["stream"] }
 bs58 = "0.5.1"
 dotenvy = "0.15.7"
 serde_json = { version = "1.0.154", features = ["preserve_order"] }
