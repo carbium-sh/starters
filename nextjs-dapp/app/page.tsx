@@ -1,12 +1,13 @@
 'use client'
 // The page: connect a wallet, show what it holds, quote a swap, have the wallet sign and send it, show the signature.
 // It calls only this app's routes in app/api, which hold the Carbium key. The wallet is the only signer and sender.
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createClient, getBase58Decoder, getBase64Encoder, getTransactionDecoder, signAndSendTransactionWithSigners } from '@solana/kit'
 import { walletSigner } from '@solana/kit-plugin-wallet'
 import { useConnect, useConnectedWallet, useDisconnect, useIsWalletReady, useWallets } from '@solana/kit-plugin-wallet/react'
-import { swapRefusals } from '@carbium/sdk'
+import { quoteRefusals, swapRefusals } from '@carbium/sdk'
 import { CarbiumTokens } from '@carbium/sdk/tokens'
+import { SLIPPAGE_BPS } from '@/lib/slippage'
 
 // Wallet Standard discovery on mainnet, for wallets that can sign and send (the wallet submits the transaction itself).
 const client = createClient().use(walletSigner({ chain: 'solana:mainnet', filter: (w) => w.features.includes('solana:signAndSendTransaction') }))
@@ -23,8 +24,12 @@ type Portfolio = {
   solUsd: number
   tokens: Array<{ mint: string; symbol: string; balance: number; decimals: number; usd: number | null }>
   others: number
+  cut: boolean
+  unpriced: number
 }
-type Quote = { quoteId: string; inputMint: string; outputMint: string; inAmount: string; outAmount: string; minAmountOut: string; route: string[] }
+type Quote = { quoteId: string; inputMint: string; outputMint: string; srcAmountIn: string; destAmountOut: string; minAmountOut: string; route: string[] }
+type Asked = { src_mint: string; dst_mint: string; amount_in: string; slippage_bps: number }
+const QUOTE_LIFETIME_MS = 30_000
 
 async function api<T>(path: string, body?: object): Promise<T> {
   const init = body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }
@@ -37,6 +42,11 @@ async function api<T>(path: string, body?: object): Promise<T> {
 // Display only: base units shown as a rounded number.
 const units = (amount: string | number, decimals: number) =>
   (Number(amount) / 10 ** decimals).toLocaleString(undefined, { maximumFractionDigits: Math.min(decimals, 6) })
+// Named by the mint in the quote, never by what the form shows now.
+const token = (amount: string, mint: string) => {
+  const side = PAIR.SOL.mint === mint ? 'SOL' : 'USDC'
+  return `${units(amount, PAIR[side].decimals)} ${side}`
+}
 const dollars = (value: number | null) => (value == null ? '' : value.toLocaleString(undefined, { style: 'currency', currency: 'USD' }))
 
 // Exact: "0.5" SOL becomes "500000000" lamports, with no floating point on the way.
@@ -56,14 +66,21 @@ export default function Page() {
   const disconnect = useDisconnect(client)
   const owner = connected?.account.address
 
-  const [portfolio, setPortfolio] = useState<Portfolio>()
+  // The last read, with the wallet and the press of Reload it belongs to: an answer for another wallet is never shown.
+  const [reads, setReads] = useState(0)
+  const [read, setRead] = useState<{ key: string; portfolio?: Portfolio; error?: string }>()
+  const readKey = `${owner} ${reads}`
+  const { portfolio, error: readError } = read?.key === readKey ? read : {}
   const [from, setFrom] = useState<Side>('SOL')
   const [amount, setAmount] = useState('0.01')
-  const [quote, setQuote] = useState<Quote>()
+  const [held, setHeld] = useState<{ quote: Quote; asked: Asked; expiresAt: number }>()
+  const [expired, setExpired] = useState(false)
   const [signature, setSignature] = useState<string>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const to: Side = from === 'SOL' ? 'USDC' : 'SOL'
+  const quote = held?.quote
+  const turn = useRef(0) // raised by every changed input: the answer to an older one is dropped
 
   async function run(step: () => Promise<void>) {
     setBusy(true)
@@ -78,33 +95,56 @@ export default function Page() {
   }
 
   // One read when a wallet connects, and again only when the user presses Reload. Nothing refreshes on a timer.
-  const load = useCallback(() => {
-    setPortfolio(undefined)
-    setError(undefined)
-    if (owner) api<Portfolio>(`/api/portfolio?owner=${owner}`).then(setPortfolio, (e: Error) => setError(e.message))
-  }, [owner])
-  useEffect(load, [load])
+  useEffect(() => {
+    if (!owner) return
+    api<Portfolio>(`/api/portfolio?owner=${owner}`).then(
+      (portfolio) => setRead({ key: readKey, portfolio }),
+      (e: Error) => setRead({ key: readKey, error: e.message }),
+    )
+  }, [owner, readKey])
+
+  // One timeout per quote, to turn the button off. Nothing is asked again on its own.
+  useEffect(() => {
+    if (!held) return
+    const timer = setTimeout(() => setExpired(true), held.expiresAt - Date.now())
+    return () => clearTimeout(timer)
+  }, [held])
+
+  const dropQuote = () => {
+    turn.current += 1
+    setHeld(undefined)
+    setExpired(false)
+  }
 
   const getQuote = () =>
     run(async () => {
-      setQuote(undefined)
+      dropQuote()
       setSignature(undefined)
-      const base = toBaseUnits(amount, PAIR[from].decimals)
-      setQuote(await api<Quote>('/api/quote', { inputMint: PAIR[from].mint, outputMint: PAIR[to].mint, amount: base }))
+      const mine = turn.current
+      const expiresAt = Date.now() + QUOTE_LIFETIME_MS
+      const asked: Asked = { src_mint: PAIR[from].mint, dst_mint: PAIR[to].mint, amount_in: toBaseUnits(amount, PAIR[from].decimals), slippage_bps: SLIPPAGE_BPS }
+      const quote = await api<Quote>('/api/quote', { inputMint: asked.src_mint, outputMint: asked.dst_mint, amount: asked.amount_in })
+      if (mine !== turn.current) return
+      const why = quoteRefusals(quote, asked)
+      if (why.length) throw new Error(`quote refused: ${why.join('; ')}`)
+      setHeld({ quote, asked, expiresAt })
     })
 
   const swap = () =>
     run(async () => {
-      if (!quote || !owner || !connected?.signer) throw new Error('connect a wallet that can sign')
+      if (!held) return
+      if (!owner || !connected?.signer) throw new Error('connect a wallet that can sign')
+      if (Date.now() >= held.expiresAt) return setExpired(true)
+      const { quote } = held
       const { transaction } = await api<{ transaction: string }>('/api/swap', { quoteId: quote.quoteId, userPubkey: owner })
       // Refuse a transaction that does more than this quote: another signer, an added instruction, another input, a lower
       // floor or a route leg that spends more than its share. The wallet's prompt then shows what it changes in your balances.
-      const why = swapRefusals(transaction, { user: owner, quote: { srcAmountIn: quote.inAmount, minAmountOut: quote.minAmountOut, inputMint: quote.inputMint, outputMint: quote.outputMint } })
+      const why = swapRefusals(transaction, { user: owner, quote })
       if (why.length) throw new Error(`not signed: ${why.join('; ')}`)
       const tx = getTransactionDecoder().decode(getBase64Encoder().encode(transaction))
       // The wallet shows the transaction, then signs and sends it itself. A rejected prompt sends nothing.
       const sent = await signAndSendTransactionWithSigners([connected.signer], tx)
-      setQuote(undefined)
+      dropQuote()
       setSignature(getBase58Decoder().decode(sent))
     })
 
@@ -133,7 +173,7 @@ export default function Page() {
       <section>
         <code>{owner}</code>
         <div>
-          <button onClick={load}>Reload</button> <button onClick={() => disconnect.dispatch()}>Disconnect</button>
+          <button onClick={() => setReads(reads + 1)}>Reload</button> <button onClick={() => disconnect.dispatch()}>Disconnect</button>
         </div>
         {portfolio ? (
           <ul>
@@ -148,24 +188,29 @@ export default function Page() {
               </li>
             ))}
             {portfolio.others > 0 && <li>and {portfolio.others} NFTs or other assets</li>}
+            {portfolio.cut && <li>This wallet holds more: only its first 1,000 assets are read.</li>}
+            {portfolio.unpriced > 0 && <li>USD values cover the first 64 tokens only.</li>}
           </ul>
+        ) : readError ? (
+          <p className="error">{readError}</p>
         ) : (
           <p>Loading what this wallet holds…</p>
         )}
       </section>
       <section>
         <div>
-          <input value={amount} inputMode="decimal" size={10} onChange={(e) => { setAmount(e.target.value); setQuote(undefined) }} />{' '}
-          <button onClick={() => { setFrom(to); setQuote(undefined) }}>{from} to {to}</button>{' '}
+          <input aria-label={`Amount in ${from}`} value={amount} inputMode="decimal" size={10} onChange={(e) => { setAmount(e.target.value); dropQuote() }} />{' '}
+          <button aria-label={`${from} to ${to}, press to switch`} onClick={() => { setFrom(to); dropQuote() }}>{from} to {to}</button>{' '}
           <button disabled={busy} onClick={getQuote}>Quote</button>
         </div>
         {quote && (
           <>
             <p>
-              {units(quote.inAmount, PAIR[from].decimals)} {from} for {units(quote.outAmount, PAIR[to].decimals)} {to}, at least{' '}
-              {units(quote.minAmountOut, PAIR[to].decimals)} {to}, via {quote.route.join(', ')}. Valid for 30 seconds.
+              {token(quote.srcAmountIn, quote.inputMint)} for {token(quote.destAmountOut, quote.outputMint)}, at least{' '}
+              {token(quote.minAmountOut, quote.outputMint)}, via {quote.route.join(', ')}.{' '}
+              {expired ? 'This quote has expired: get a new one.' : 'Valid for 30 seconds.'}
             </p>
-            <button disabled={busy} onClick={swap}>Swap with my wallet</button>
+            <button disabled={busy || expired} onClick={swap}>Review in my wallet</button>
           </>
         )}
         {signature && (

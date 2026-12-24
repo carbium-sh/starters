@@ -31,14 +31,15 @@ export async function fields<K extends string>(request: Request, names: readonly
   return body as Record<K, unknown>
 }
 
-// Every route answers JSON. A Carbium refusal keeps its HTTP status and code; the SDK never puts the key in an error.
+// Every route answers JSON. A Carbium refusal keeps its HTTP status and code; one it sends with HTTP 200, such as no
+// route, becomes 422, and a failed connection 502. The SDK never puts the key in an error.
 export async function answer(work: () => Promise<unknown>): Promise<Response> {
   try {
     return Response.json(await work())
   } catch (error) {
     if (error instanceof Refusal) return Response.json({ error: error.message }, { status: error.status })
     if (!isCarbiumError(error)) throw error
-    const status = error.httpStatus >= 400 ? error.httpStatus : 502
+    const status = error.httpStatus >= 400 ? error.httpStatus : error.httpStatus === 200 ? 422 : 502
     return Response.json({ error: error.message, kind: error.kind, code: error.code }, { status })
   }
 }

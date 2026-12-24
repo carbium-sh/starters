@@ -34,7 +34,7 @@ Open http://localhost:3000 and connect your wallet. Each route also answers a pl
 
 ```sh
 curl -s 'http://localhost:3000/api/portfolio?owner=<your wallet address>'
-# {"lamports":...,"solUsd":...,"tokens":[{"mint":"...","symbol":"...","balance":...,"decimals":...,"usd":...}],"others":...}
+# {"lamports":...,"solUsd":...,"tokens":[{"mint":"...","symbol":"...","balance":...,"decimals":...,"usd":...}],"others":...,"cut":...,"unpriced":...}
 ```
 
 Without a key every route answers HTTP 500 with:
@@ -53,6 +53,7 @@ The browser talks only to this app's own routes. The routes hold the key and mak
 | `app/api/portfolio/route.ts` | `GET ?owner=`: SOL, held tokens and their USD values | `das.getAssetsByOwner` with `showFungible` and `showNativeBalance`, then one `quote.prices` |
 | `app/api/quote/route.ts` | `POST {inputMint, outputMint, amount}`: one quote, valid for 30 seconds | `quote.quote` |
 | `app/api/swap/route.ts` | `POST {quoteId, userPubkey}`: one unsigned transaction for that wallet | `quote.swap`, once per request |
+| `lib/slippage.ts` | The slippage the route asks for and the page checks | none |
 | `lib/carbium.ts` | Reads `CARBIUM_KEY`, checks input, turns errors into JSON | none |
 | `app/layout.tsx` | The page shell and its CSS | none |
 
@@ -63,8 +64,10 @@ browser bundle.
 Each route makes fixed calls. It takes only the fields listed above and refuses any other field with HTTP 400, so a
 request cannot name a JSON-RPC method. There is no general RPC route and no send route.
 
-The swap: the page sends the quote id and the connected address to `/api/swap`. It decodes the transaction that comes
-back and refuses it unless the connected wallet is its only signer. Then the wallet shows it, signs it and sends it
+The page takes a quote only when it is for the pair, amount and slippage it asked for, and drops it after 30 seconds or
+when you change the form. It sends the quote id and the connected address to `/api/swap`, and checks the transaction
+that comes back against the quote: your wallet as the only signer, no more input, no lower minimum and no added
+instruction. If anything differs, the wallet never opens. Otherwise the wallet shows it, signs it and sends it
 through its own connection, and the page shows the signature. A rejected prompt sends nothing. Press Reload to read the
 balances again once the transaction lands.
 
@@ -77,7 +80,7 @@ an old transaction again.
 |---|---|
 | `CARBIUM_KEY` | Your service key. Read only by the server routes. Required. |
 
-The pair is `PAIR` in `app/page.tsx` and the slippage is `slippage_bps` in `app/api/quote/route.ts`.
+The pair is `PAIR` in `app/page.tsx` and the slippage is `SLIPPAGE_BPS` in `lib/slippage.ts`.
 
 When you deploy the app, its routes are public: anyone who can reach them spends your key's budget. Limit the key to
 the `das` and `quote` scopes, and set `CARBIUM_KEY` in your host's environment settings. A FREE account holds one live
