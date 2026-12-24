@@ -14,15 +14,16 @@ export async function GET(request: NextRequest) {
       limit: 1000,
       displayOptions: { showFungible: true, showNativeBalance: true },
     })
-    const held = list.items.flatMap((asset) => {
+    const fungible = list.items.filter((asset) => asset.interface.startsWith('Fungible'))
+    const held = fungible.flatMap((asset) => {
       const info = asset.token_info as { balance?: number; decimals?: number } | undefined
       const meta = (asset.content?.metadata ?? {}) as { symbol?: string; name?: string }
-      if (!asset.interface.startsWith('Fungible') || !info?.balance) return []
+      if (!info?.balance) return []
       return [{ mint: asset.id, symbol: meta.symbol || meta.name || asset.id.slice(0, 4), balance: info.balance, decimals: info.decimals ?? 0 }]
     })
     // prices takes 1 to 64 mints; SOL goes first so the list is never empty.
-    const mints = [...new Set([SOL, ...held.map((token) => token.mint)])].slice(0, 64)
-    const { solUsd, rows } = await carbium().quote.prices({ mints })
+    const mints = [...new Set([SOL, ...held.map((token) => token.mint)])]
+    const { solUsd, rows } = await carbium().quote.prices({ mints: mints.slice(0, 64) })
     const usd = new Map(rows.map(([mint, price]) => [mint, price] as const))
     return {
       lamports: list.nativeBalance?.lamports ?? null,
@@ -31,7 +32,9 @@ export async function GET(request: NextRequest) {
         const price = usd.get(token.mint)
         return { ...token, usd: price == null ? null : (price * token.balance) / 10 ** token.decimals }
       }),
-      others: list.items.length - held.length,
+      others: list.items.length - fungible.length,
+      cut: list.items.length >= 1000, // the wallet holds more than this one page
+      unpriced: Math.max(0, mints.length - 64),
     }
   })
 }
