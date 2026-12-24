@@ -140,9 +140,10 @@ export default function Page() {
       if (!owner || !connected?.signer) throw new Error('connect a wallet that can sign')
       if (Date.now() >= held.expiresAt) return setExpired(true)
       const { quote } = held
-      const { transaction } = await api<{ transaction: string }>('/api/swap', { quoteId: quote.quoteId, userPubkey: owner })
-      // Refuse a transaction that does more than this quote: another signer, an added instruction, another input, a lower
-      // floor or a route leg that spends more than its share. The wallet's prompt then shows what it changes in your balances.
+      const { quoteId, inputMint, outputMint, srcAmountIn, minAmountOut } = quote
+      const { transaction } = await api<{ transaction: string }>('/api/swap', { quoteId, userPubkey: owner, inputMint, outputMint, srcAmountIn, minAmountOut })
+      // The bytes: another signer, an added instruction, another input amount, a lower minimum or a route leg that spends more
+      // than its share is refused. They do not show whose accounts are paid: the route simulated that, and the wallet's prompt shows it.
       const why = swapRefusals(transaction, { user: owner, quote })
       if (why.length) throw new Error(`not signed: ${why.join('; ')}`)
       if (Date.now() >= held.expiresAt) return setExpired(true) // it ran out while the transaction was built

@@ -52,7 +52,8 @@ The browser talks only to this app's own routes. The routes hold the key and mak
 | `app/page.tsx` | Connects a wallet, lists its holdings, quotes, hands the built transaction to the wallet, shows the signature | none; token logos come from the keyless token API |
 | `app/api/portfolio/route.ts` | `GET ?owner=`: SOL, held tokens and their USD values | `das.getAssetsByOwner` with `showFungible` and `showNativeBalance`, then one `quote.prices` |
 | `app/api/quote/route.ts` | `POST {inputMint, outputMint, amount}`: one quote, valid for 30 seconds | `quote.quote` |
-| `app/api/swap/route.ts` | `POST {quoteId, userPubkey}`: one unsigned transaction for that wallet | `quote.swap`, once per request |
+| `app/api/swap/route.ts` | `POST {quoteId, userPubkey, inputMint, outputMint, srcAmountIn, minAmountOut}`: one unsigned transaction for that wallet, simulated | `quote.swap`, once per request |
+| `lib/simulate.ts` | One simulation on the RPC in `SOLANA_RPC_URL` | none |
 | `lib/slippage.ts` | The slippage the route asks for and the page checks | none |
 | `lib/carbium.ts` | Reads `CARBIUM_KEY`, checks input, turns errors into JSON | none |
 | `app/layout.tsx` | The page shell and its CSS | none |
@@ -65,10 +66,14 @@ Each route makes fixed calls. It takes only the fields listed above and refuses 
 request cannot name a JSON-RPC method. There is no general RPC route and no send route.
 
 The page takes a quote only when it is for the pair, amount and slippage it asked for, and drops it after 30 seconds
-or when you change the form. It sends the quote id and the connected address to `/api/swap`, and checks the
-transaction that comes back against the quote: your wallet as the only signer, no more input, no lower minimum and no
-added instruction. If anything differs, the wallet never opens. The bytes do not show who owns the account that
-receives the output, so read the balance changes in your wallet's prompt. Otherwise the wallet shows it, signs it and
+or when you change the form. It sends the quote and the connected address to `/api/swap`. That route builds the
+transaction and simulates it once, on another RPC than Carbium's: your balance of the output token must rise by at least
+the minimum, the input token may fall by no more than the quote says, and no other token may fall. For SOL that leaves
+out the network fee, up to 0.001 SOL of rent for each account the transaction opens, whoever owns it, and, unless SOL is
+what you receive, up to 0.001 SOL for charges of the exchanges on the route. The page then reads the bytes: your wallet
+as the only signer, the quote's input amount and minimum, and no added instruction. If anything differs, the wallet never
+opens. None of this tells you whether the price is fair, and a simulation shows one moment only, so read the balance
+changes in your wallet's prompt. Otherwise the wallet shows it, signs it and
 sends it through its own connection, and the page shows the signature. A rejected prompt sends nothing. Press Reload
 to read the balances again once the transaction lands.
 
@@ -80,6 +85,7 @@ an old transaction again.
 | Variable | What it sets |
 |---|---|
 | `CARBIUM_KEY` | Your service key. Read only by the server routes. Required. |
+| `SOLANA_RPC_URL` | The RPC that simulates a transaction before the wallet opens. Any but Carbium's. Optional: the default is Solana's public endpoint, which is rate limited, so set your own when you deploy. |
 
 The pair is `PAIR` in `app/page.tsx` and the slippage is `SLIPPAGE_BPS` in `lib/slippage.ts`.
 
@@ -88,7 +94,7 @@ the `das` and `quote` scopes, and set `CARBIUM_KEY` in your host's environment s
 key, so on FREE the deployed app uses that key. A separate key for each deployment needs a plan that allows more keys
 (DEV allows 5).
 
-To update the SDK: `npm install @carbium/sdk@latest`. Once this folder is its own repository on GitHub, Dependabot
+The SDK is pinned to one version, since the check before signing lives in it. To update it: `npm install -E @carbium/sdk@latest`. Once this folder is its own repository on GitHub, Dependabot
 checks its packages weekly and opens a pull request for each update (`.github/dependabot.yml`).
 
 ## Costs and limits
