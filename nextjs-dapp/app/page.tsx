@@ -145,6 +145,7 @@ export default function Page() {
       // floor or a route leg that spends more than its share. The wallet's prompt then shows what it changes in your balances.
       const why = swapRefusals(transaction, { user: owner, quote })
       if (why.length) throw new Error(`not signed: ${why.join('; ')}`)
+      if (Date.now() >= held.expiresAt) return setExpired(true) // it ran out while the transaction was built
       const tx = getTransactionDecoder().decode(getBase64Encoder().encode(transaction))
       // The wallet shows the transaction, then signs and sends it itself. A rejected prompt sends nothing.
       const sent = await signAndSendTransactionWithSigners([connected.signer], tx)
