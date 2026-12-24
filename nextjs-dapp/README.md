@@ -64,12 +64,13 @@ browser bundle.
 Each route makes fixed calls. It takes only the fields listed above and refuses any other field with HTTP 400, so a
 request cannot name a JSON-RPC method. There is no general RPC route and no send route.
 
-The page takes a quote only when it is for the pair, amount and slippage it asked for, and drops it after 30 seconds or
-when you change the form. It sends the quote id and the connected address to `/api/swap`, and checks the transaction
-that comes back against the quote: your wallet as the only signer, no more input, no lower minimum and no added
-instruction. If anything differs, the wallet never opens. Otherwise the wallet shows it, signs it and sends it
-through its own connection, and the page shows the signature. A rejected prompt sends nothing. Press Reload to read the
-balances again once the transaction lands.
+The page takes a quote only when it is for the pair, amount and slippage it asked for, and drops it after 30 seconds
+or when you change the form. It sends the quote id and the connected address to `/api/swap`, and checks the
+transaction that comes back against the quote: your wallet as the only signer, no more input, no lower minimum and no
+added instruction. If anything differs, the wallet never opens. The bytes do not show who owns the account that
+receives the output, so read the balance changes in your wallet's prompt. Otherwise the wallet shows it, signs it and
+sends it through its own connection, and the page shows the signature. A rejected prompt sends nothing. Press Reload
+to read the balances again once the transaction lands.
 
 This runs on Solana mainnet with real funds. A quote is valid for 30 seconds. When it expires, quote again; never sign
 an old transaction again.

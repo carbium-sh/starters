@@ -1,7 +1,7 @@
 'use client'
 // The page: connect a wallet, show what it holds, quote a swap, have the wallet sign and send it, show the signature.
 // It calls only this app's routes in app/api, which hold the Carbium key. The wallet is the only signer and sender.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createClient, getBase58Decoder, getBase64Encoder, getTransactionDecoder, signAndSendTransactionWithSigners } from '@solana/kit'
 import { walletSigner } from '@solana/kit-plugin-wallet'
 import { useConnect, useConnectedWallet, useDisconnect, useIsWalletReady, useWallets } from '@solana/kit-plugin-wallet/react'
@@ -55,11 +55,15 @@ function toBaseUnits(amount: string, decimals: number): string {
   if (!parts || (parts[2] ?? '').length > decimals) throw new Error(`enter a number with at most ${decimals} decimals`)
   const base = (parts[1] + (parts[2] ?? '').padEnd(decimals, '0')).replace(/^0+/, '')
   if (!base) throw new Error('enter an amount above 0')
+  if (BigInt(base) > BigInt('18446744073709551615')) throw new Error('this amount is too large')
   return base
 }
 
+const never = () => () => {}
+
 export default function Page() {
-  const ready = useIsWalletReady(client)
+  const inBrowser = useSyncExternalStore(never, () => true, () => false) // the first render must match the server's
+  const ready = useIsWalletReady(client) && inBrowser
   const wallets = useWallets(client)
   const connected = useConnectedWallet(client)
   const connect = useConnect(client)
@@ -184,7 +188,7 @@ export default function Page() {
             {portfolio.tokens.map((token) => (
               <li key={token.mint}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={tokenApi.imageUrl(token.mint)} alt="" /> {units(token.balance, token.decimals)} {token.symbol} {dollars(token.usd)}
+                <img src={tokenApi.imageUrl(token.mint)} alt="" /> {units(token.balance, token.decimals)} {token.symbol} ({token.mint.slice(0, 4)}…{token.mint.slice(-4)}) {dollars(token.usd)}
               </li>
             ))}
             {portfolio.others > 0 && <li>and {portfolio.others} NFTs or other assets</li>}
@@ -199,7 +203,7 @@ export default function Page() {
       </section>
       <section>
         <div>
-          <input aria-label={`Amount in ${from}`} value={amount} inputMode="decimal" size={10} onChange={(e) => { setAmount(e.target.value); dropQuote() }} />{' '}
+          <input name="amount" aria-label={`Amount in ${from}`} value={amount} inputMode="decimal" size={10} onChange={(e) => { setAmount(e.target.value); dropQuote() }} />{' '}
           <button aria-label={`${from} to ${to}, press to switch`} onClick={() => { setFrom(to); dropQuote() }}>{from} to {to}</button>{' '}
           <button disabled={busy} onClick={getQuote}>Quote</button>
         </div>
