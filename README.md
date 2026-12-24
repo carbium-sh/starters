@@ -3,6 +3,8 @@
 Six small projects that each do one real thing on Carbium's Solana services, ready to copy and change. Each folder is
 a project of its own: it installs and runs by itself, with its own README.
 
+Get a free key at [carbium.sh](https://carbium.sh). [API docs](https://carbium.sh/docs) | [SDKs and tools](https://carbium.sh/sdk) | [Plans](https://carbium.sh/pricing.md)
+
 | Starter | What it does | Language | Plan |
 | --- | --- | --- | --- |
 | [nextjs-dapp](nextjs-dapp) | A page that connects a browser wallet, shows its SOL and tokens with USD values, quotes a swap and has the server build the unsigned transaction the wallet signs and sends. | TypeScript, Next.js | FREE |
@@ -38,7 +40,7 @@ git clone https://github.com/carbium-sh/starters
 cd starters/node-indexer
 ```
 
-Your service key (`c_serv_...`) is on the carbium.sh dashboard.
+Your service key (`c_serv_...`) is on the [carbium.sh](https://carbium.sh) dashboard.
 
 ## No key in here
 
