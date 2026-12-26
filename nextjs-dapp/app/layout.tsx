@@ -1,26 +1,59 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
+import { Geist_Mono, Inter } from 'next/font/google'
+import { ThemeProvider } from 'next-themes'
+import './globals.css'
+import { AppHeader } from '@/components/app-header'
+import { GridBackground } from '@/components/grid-background'
 
-export const metadata: Metadata = { title: 'Carbium dapp', description: 'Connect a wallet, see what it holds and swap through Carbium' }
+const inter = Inter({ variable: '--font-inter', subsets: ['latin'], display: 'swap' })
+const geistMono = Geist_Mono({ variable: '--font-geist-mono', subsets: ['latin'] })
 
-const css = `
-:root { color-scheme: light dark; font-family: system-ui, sans-serif; }
-main { max-width: 42rem; margin: 3rem auto; padding: 0 1rem; display: grid; gap: 1rem; }
-section { border: 1px solid #8884; border-radius: 0.75rem; padding: 1rem; display: grid; gap: 0.5rem; }
-button, input { font: inherit; padding: 0.4rem 0.7rem; border-radius: 0.5rem; border: 1px solid #8886; }
-ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.25rem; }
-li { display: flex; align-items: center; gap: 0.5rem; }
-img { width: 1.25rem; height: 1.25rem; border-radius: 50%; }
-code { word-break: break-all; }
-.error { color: #d33; }
-`
+const title = 'Carbium Solana app'
+const description = 'Live Solana quotes, wallet holdings in USD and swaps that your own wallet signs.'
+// Vercel names the project's own address in this variable. Anywhere else, put your address here.
+const host = process.env.VERCEL_PROJECT_PRODUCTION_URL
+
+export const metadata: Metadata = {
+  metadataBase: new URL(host ? `https://${host}` : 'http://localhost:3000'),
+  title,
+  description,
+  openGraph: {
+    title,
+    description,
+    type: 'website',
+    url: '/',
+    images: [{ url: '/og-image.png', width: 1200, height: 630 }],
+  },
+  twitter: { card: 'summary_large_image' },
+}
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
+    { media: '(prefers-color-scheme: dark)', color: '#0a0a0a' },
+  ],
+}
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
-    <html lang="en">
-      <head>
-        <style>{css}</style>
-      </head>
-      <body>{children}</body>
+    <html lang="en" className={`${inter.variable} ${geistMono.variable}`} suppressHydrationWarning>
+      <body>
+        <a
+          href="#content"
+          className="sr-only z-50 rounded-lg bg-primary px-4 py-3 text-primary-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+        >
+          Skip to content
+        </a>
+        <ThemeProvider attribute="class" defaultTheme="system">
+          <div className="relative min-h-dvh">
+            <GridBackground />
+            <div className="relative z-10">
+              <AppHeader title={title} />
+              {children}
+            </div>
+          </div>
+        </ThemeProvider>
+      </body>
     </html>
   )
 }

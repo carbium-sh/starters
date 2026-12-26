@@ -1,16 +1,24 @@
 // One quote, amounts in base units. It is valid for 30 seconds; nothing is built or sent.
-import { address, answer, carbium, fields, Refusal } from '@/lib/carbium'
-import { SLIPPAGE_BPS } from '@/lib/slippage'
+import { isCarbiumError } from '@carbium/sdk'
+import { address, answer, baseUnits, fields, quotes, Refusal } from '@/lib/carbium'
+import { limit } from '@/lib/limit'
+import { formatToken, SLIPPAGE_BPS, type Quote } from '@/lib/quote'
 
 export async function POST(request: Request) {
-  return answer(async () => {
+  return answer(async (): Promise<Quote & { notice?: string }> => {
     const body = await fields(request, ['inputMint', 'outputMint', 'amount'])
-    if (typeof body.amount !== 'string' || !/^[1-9]\d{0,19}$/.test(body.amount)) throw new Refusal(400, 'amount must be base units, as a decimal string')
-    const quote = await carbium().quote.quote({
+    const asked = {
       src_mint: address(body.inputMint, 'inputMint'),
       dst_mint: address(body.outputMint, 'outputMint'),
-      amount_in: body.amount,
+      amount_in: baseUnits(body.amount, 'amount'),
       slippage_bps: SLIPPAGE_BPS,
+    }
+    limit(request, 'quote')
+    const { result: quote, notice } = await quotes((carbium) => carbium.quote.quote(asked)).catch((error: unknown) => {
+      const least =
+        isCarbiumError(error) && (error.data as { min_amount_in?: unknown } | null | undefined)?.min_amount_in
+      if (!Number.isSafeInteger(least)) throw error
+      throw new Refusal(400, `This amount is too small. Enter at least ${formatToken(String(least), asked.src_mint)}.`)
     })
     return {
       quoteId: quote.quoteId,
@@ -19,7 +27,9 @@ export async function POST(request: Request) {
       srcAmountIn: quote.srcAmountIn,
       destAmountOut: quote.destAmountOut,
       minAmountOut: quote.minAmountOut,
-      route: quote.routePlan.map((leg) => leg.swapInfo.label),
+      platformFee: quote.platformFee,
+      route: quote.routePlan.map((leg) => ({ hop: leg.hop, percent: leg.percent, label: leg.swapInfo.label })),
+      notice,
     }
   })
 }
