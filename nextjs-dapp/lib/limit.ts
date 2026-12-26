@@ -7,13 +7,17 @@ import 'server-only'
 import { Refusal } from '@/lib/carbium'
 
 const WINDOW_MS = 60_000
-const PER_IP = 10
-const ALL = 60
+/** Requests a minute. An open page renews its quote twice a minute, and asks again when the visitor stops typing. */
+const LIMITS = {
+  quote: { visitor: 30, all: 300 },
+  swap: { visitor: 5, all: 60 },
+  portfolio: { visitor: 10, all: 60 },
+}
 
 let windowStart = 0
 let counts = new Map<string, number>()
 
-export function limit(request: Request, route: string): void {
+export function limit(request: Request, route: keyof typeof LIMITS): void {
   const now = Date.now()
   if (now - windowStart >= WINDOW_MS) {
     windowStart = now
@@ -22,6 +26,7 @@ export function limit(request: Request, route: string): void {
   const visitor = `${route} ${request.headers.get('x-forwarded-for')?.split(',').at(-1)?.trim()}`
   const mine = counts.get(visitor) ?? 0
   const all = counts.get(route) ?? 0
-  if (mine >= PER_IP || all >= ALL) throw new Refusal(429, 'Too many requests. Try again in a minute.')
+  if (mine >= LIMITS[route].visitor || all >= LIMITS[route].all)
+    throw new Refusal(429, 'Too many requests. Try again in a minute.')
   counts.set(visitor, mine + 1).set(route, all + 1)
 }

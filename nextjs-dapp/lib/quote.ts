@@ -1,5 +1,6 @@
 // The pair, the amounts, and the checks a quote and its transaction must pass before the wallet sees them.
 import { quoteRefusals, swapRefusals, type Quote as CarbiumQuote, type QuoteParams } from '@carbium/sdk'
+import { formatUnits, percent } from '@/lib/amount'
 
 export const TOKENS = {
   SOL: { mint: 'So11111111111111111111111111111111111111112', decimals: 9 },
@@ -9,12 +10,22 @@ export type Side = keyof typeof TOKENS
 
 export const SLIPPAGE_BPS = 50
 export const QUOTE_LIFETIME_MS = 30_000
+/** Share of its value a swap may lose before the app refuses to build it, on the page and in app/api/swap/route.ts. */
+export const MAX_LOSS = 0.1
+/** From here on the loss is shown in red. */
+export const HIGH_LOSS = 0.03
 
 export type Asked = Pick<QuoteParams, 'src_mint' | 'dst_mint' | 'slippage_bps'> & { amount_in: string }
 export type Quote = Pick<
   CarbiumQuote,
   'quoteId' | 'inputMint' | 'outputMint' | 'srcAmountIn' | 'destAmountOut' | 'minAmountOut' | 'platformFee'
-> & { route: { hop: number; percent: string; label: string }[] }
+> & {
+  /** The market value of both sides in USD. Null: there is no price for that side. */
+  srcUsd: number | null
+  dstUsd: number | null
+  /** to: the mint a leg pays out. Legs of the same hop share its input. */
+  route: { hop: number; percent: string; label: string; to: string }[]
+}
 
 /** Why this quote is not the one asked for: another pair, more input, or a lower minimum. */
 export const refuseQuote = (quote: Quote, asked: Asked): string[] => quoteRefusals(quote, asked)
@@ -35,32 +46,28 @@ export const refuseTransaction = (transaction: string, user: string, quote: Quot
   ...swapRefusals(transaction, { user, quote }),
 ]
 
-/** Exact: "0.5" SOL becomes "500000000" lamports, with no floating point on the way. */
-export function toBaseUnits(amount: string, decimals: number): string {
-  const parts = /^(\d*)(?:\.(\d*))?$/.exec(amount.trim())
-  if (!parts || (parts[2] ?? '').length > decimals) {
-    throw new Error(`Enter a number such as 0.5, with at most ${decimals} decimals.`)
-  }
-  const base = (parts[1] + (parts[2] ?? '').padEnd(decimals, '0')).replace(/^0+/, '')
-  if (!base) throw new Error('Enter an amount above 0.')
-  if (BigInt(base) > BigInt('18446744073709551615')) throw new Error('This amount is too large.')
-  return base
+/** What the swap loses against the market, 0.57 for 57%, or null when a side has no price: unknown, not zero. */
+export function lossOf({ srcUsd, dstUsd }: Pick<Quote, 'srcUsd' | 'dstUsd'>): number | null {
+  if (!srcUsd || dstUsd == null) return null
+  return Math.max(0, 1 - dstUsd / srcUsd)
 }
 
-/** The way back, as exact: "500000000" lamports become "0.5". */
-export function fromBaseUnits(base: string, decimals: number): string {
-  const digits = base.padStart(decimals + 1, '0')
-  return `${digits.slice(0, -decimals)}.${digits.slice(-decimals)}`.replace(/\.?0+$/, '')
-}
+export const lossRefusal = (loss: number | null) =>
+  loss !== null && loss > MAX_LOSS
+    ? `This swap would lose ${percent(loss)} of its value. Try a smaller amount.`
+    : undefined
 
-/** Display only: base units as a rounded number, with every decimal for an amount that six would round away. */
-export function formatUnits(amount: string | number, decimals: number): string {
-  const units = Number(amount) / 10 ** decimals
-  return units.toLocaleString('en-US', { maximumFractionDigits: units < 0.001 ? decimals : Math.min(decimals, 6) })
+export const tokenOf = (mint: string) => Object.entries(TOKENS).find(([, token]) => token.mint === mint)
+
+/** How much of the token received one of the token paid gives. */
+export function rateOf({ inputMint, outputMint, srcAmountIn, destAmountOut }: Quote): number | undefined {
+  const [paid, got] = [tokenOf(inputMint)?.[1], tokenOf(outputMint)?.[1]]
+  if (!paid || !got) return
+  return Number(destAmountOut) / 10 ** got.decimals / (Number(srcAmountIn) / 10 ** paid.decimals)
 }
 
 /** An amount with the name of the token its mint stands for, never the name of what the form shows now. */
 export function formatToken(amount: string, mint: string): string {
-  const token = Object.entries(TOKENS).find(([, { mint: known }]) => known === mint)
+  const token = tokenOf(mint)
   return token ? `${formatUnits(amount, token[1].decimals)} ${token[0]}` : `${amount} base units of ${mint}`
 }

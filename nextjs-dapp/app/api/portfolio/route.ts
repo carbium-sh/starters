@@ -8,6 +8,7 @@ import { TOKENS } from '@/lib/quote'
 
 const PAGE = 1000 // the most assets one call returns
 const PRICED = 64 // the most mints one prices call takes
+const KEPT_MS = 60_000 // an answer serves everyone who looks at the same wallet, in this server's memory
 
 export type Portfolio = {
   lamports: number | null
@@ -19,15 +20,23 @@ export type Portfolio = {
   cut: boolean
   /** Tokens past the ones one prices call covers. */
   unpriced: number
+  /** Why no USD values came with the balances. */
+  usdProblem?: string
 }
 
+const kept = new Map<string, { until: number; portfolio: Portfolio }>()
+
 export async function GET(request: NextRequest) {
-  return answer(async (): Promise<Portfolio & { notice?: string }> => {
+  return answer(async (): Promise<Portfolio> => {
     const query = request.nextUrl.searchParams
     if ([...query.keys()].some((name) => name !== 'owner')) throw new Refusal(400, 'the only parameter is owner')
     const ownerAddress = address(query.get('owner'), 'owner')
     if (!hasKey())
       throw new Refusal(401, `Holdings need a Carbium key, free at carbium.sh, in CARBIUM_KEY. ${HOW_TO_SET}`)
+    const now = Date.now()
+    for (const [owner, { until }] of kept) if (until <= now) kept.delete(owner)
+    const last = kept.get(ownerAddress)
+    if (last) return last.portfolio
     limit(request, 'portfolio')
 
     const list = await carbium().das.getAssetsByOwner({
@@ -46,13 +55,14 @@ export async function GET(request: NextRequest) {
 
     const mints = [...new Set([TOKENS.SOL.mint, ...held.map((token) => token.mint)])]
     const asked = { mints: mints.slice(0, PRICED) }
-    const { result, notice } = await quotes((carbium) => carbium.quote.prices(asked)).catch((error: unknown) => {
+    let usdProblem: string | undefined
+    const prices = await quotes((carbium) => carbium.quote.prices(asked)).catch((error: unknown) => {
       if (!isCarbiumError(error)) throw error
-      return { result: { solUsd: null, rows: [] }, notice: `USD values did not load. ${words(error)}` } // balances still show
+      usdProblem = `USD values did not load. ${words(error)}` // the balances still show
     })
-    const { solUsd, rows } = result
+    const { solUsd = null, rows = [] } = prices?.result ?? {}
     const usd = new Map(rows.map(([mint, price]) => [mint, price] as const))
-    return {
+    const portfolio: Portfolio = {
       lamports: list.nativeBalance?.lamports ?? null,
       solUsd,
       tokens: held
@@ -64,7 +74,9 @@ export async function GET(request: NextRequest) {
       others: list.items.length - fungible.length,
       cut: list.items.length >= PAGE,
       unpriced: Math.max(0, mints.length - PRICED),
-      notice,
+      usdProblem,
     }
+    if (!usdProblem) kept.set(ownerAddress, { until: now + KEPT_MS, portfolio })
+    return portfolio
   })
 }

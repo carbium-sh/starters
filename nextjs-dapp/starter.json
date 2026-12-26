@@ -1,6 +1,6 @@
 {
   "title": "Next.js Solana app",
-  "summary": "A Next.js app that shows a live quote to anyone, lists a connected wallet's SOL and tokens in USD, and builds an unsigned swap on the server, checked three times before the wallet signs and sends it.",
+  "summary": "A Next.js app that shows a live quote to anyone, lists what any wallet holds in USD, and builds an unsigned swap on the server, checked three times before the wallet signs and sends it.",
   "language": "node",
   "image": "node:24-slim",
   "plan": "FREE",

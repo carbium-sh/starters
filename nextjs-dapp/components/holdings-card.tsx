@@ -1,212 +1,190 @@
 'use client'
 
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
+import { isAddress } from '@solana/kit'
 import { useConnectedWallet } from '@solana/kit-plugin-wallet/react'
 import type { Portfolio } from '@/app/api/portfolio/route'
+import { dollars } from '@/lib/amount'
 import { api, HOW_TO_SET, messageOf } from '@/lib/api'
-import { formatUnits, TOKENS } from '@/lib/quote'
 import { client, shorten, useWalletReady } from '@/lib/wallet'
-import { TokenLogo } from './token-logo'
+import { HoldingsList, Rows, totalOf } from './holdings-list'
 
-const ROWS = 50 // shown at first, and added by each press of the button below the list
-
-const dollars = (value: number | null) => {
-  if (value == null) return 'No price'
-  if (value > 0 && value < 0.01) return '<$0.01'
-  return value.toLocaleString('en-US', { style: 'currency', currency: 'USD' })
-}
-
-const button =
-  'min-h-11 cursor-pointer rounded-lg border border-border bg-card px-3 text-sm font-medium whitespace-nowrap transition hover:bg-cream disabled:cursor-not-allowed disabled:opacity-50'
+const EXAMPLE = 'HA7t8N44QvoyGyLMYH7NhgiNFeVeUsYQGhtGgMPoQmKa' // a public test wallet of Carbium's
 
 export function HoldingsCard({ hasKey }: { hasKey: boolean }) {
   const ready = useWalletReady()
   const wallet = useConnectedWallet(client)
-  const owner = ready ? wallet?.account.address : undefined
+  const own = ready ? wallet?.account.address : undefined
+  // read counts the asks, so the same address can be looked at again.
+  const [asked, setAsked] = useState<{ address?: string; read: number }>({ read: 0 })
+  const show = (address?: string) => setAsked(({ read }) => ({ address, read: read + 1 }))
 
-  if (hasKey && owner) return <Holdings key={owner} owner={owner} />
+  if (!hasKey) return <NoKey />
+  const owner = asked.address ?? own ?? EXAMPLE
+  const links = [
+    owner !== EXAMPLE && ['Show an example', EXAMPLE],
+    own && owner !== own && ['Show my wallet', undefined],
+  ]
   return (
     <Card>
-      <Empty>
-        {hasKey ? (
-          'Connect a wallet to see its SOL and tokens, with their value in USD.'
-        ) : (
-          <>
-            Holdings need a free service key from{' '}
-            <a
-              href="https://carbium.sh"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-medium text-foreground underline"
-            >
-              carbium.sh
-            </a>{' '}
-            in <code className="font-mono text-[0.9em] text-foreground">CARBIUM_KEY</code>. {HOW_TO_SET}
-          </>
+      <AddressField onAsk={show} />
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4">
+        <p className="label">Read only: looking signs nothing.</p>
+        {links.map(
+          (link) =>
+            link && (
+              <button
+                key={link[0]}
+                type="button"
+                onClick={() => show(link[1])}
+                className="min-h-11 text-sm whitespace-nowrap underline underline-offset-4"
+              >
+                {link[0]}
+              </button>
+            ),
         )}
-      </Empty>
+      </div>
+      <Holdings
+        key={`${owner} ${asked.read}`}
+        owner={owner}
+        name={owner === own ? 'Your wallet' : owner === EXAMPLE ? 'Example wallet' : 'Wallet'}
+        retry={() => show(asked.address)}
+      />
     </Card>
   )
 }
 
-function Card({ action, children }: { action?: ReactNode; children: ReactNode }) {
+const Card = ({ children }: { children: ReactNode }) => (
+  <section
+    aria-labelledby="holdings-title"
+    className="panel @container flex flex-col p-4 [--mark:var(--color-brand)] sm:p-6"
+  >
+    <h2 id="holdings-title" className="font-display text-2xl font-semibold">
+      Holdings
+    </h2>
+    {children}
+  </section>
+)
+
+function NoKey() {
   return (
-    <section
-      aria-labelledby="holdings-title"
-      className="flex min-w-0 flex-col rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6"
-    >
-      <div className="flex min-h-11 items-center justify-between gap-3">
-        <h2 id="holdings-title" className="font-semibold">
-          Holdings
-        </h2>
-        {action}
+    <Card>
+      <p className="mt-3 leading-relaxed text-muted">
+        A free key from{' '}
+        <a
+          href="https://carbium.sh"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-medium text-foreground underline underline-offset-4"
+        >
+          carbium.sh
+        </a>{' '}
+        adds what any wallet holds, with its value in USD. {HOW_TO_SET}
+      </p>
+      <div aria-hidden="true" className="mt-6 flex grow flex-col justify-center gap-7 max-lg:hidden">
+        {[100, 64, 41, 23, 9].map((width) => (
+          <div key={width} className="flex items-center gap-4">
+            <span className="size-8 rounded-full border border-dashed border-line-strong" />
+            <span className="h-2.5 border border-brand/40 bg-brand/10" style={{ width: `${width * 0.8}%` }} />
+          </div>
+        ))}
       </div>
-      {children}
-    </section>
+    </Card>
   )
 }
 
-const Empty = ({ children }: { children: ReactNode }) => (
-  <div className="mt-2 flex grow flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-border px-6 py-10 text-center">
-    <svg
-      width="32"
-      height="32"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="text-muted"
-      aria-hidden="true"
-    >
-      <path d="M19 7V5a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v3" />
-      <path d="M3 6v12a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-3" />
-      <path d="M18 12a2 2 0 0 0 0 4h4v-4Z" />
-    </svg>
-    <p className="max-w-xs text-sm leading-relaxed text-pretty text-muted">{children}</p>
-  </div>
-)
+function AddressField({ onAsk }: { onAsk: (address: string) => void }) {
+  const id = useId()
+  const [text, setText] = useState('')
+  const [problem, setProblem] = useState(false)
 
-// Mounted once per address, so one wallet's answer can never show under another. It reads when it mounts and when the
-// visitor presses Reload, never on a timer.
-function Holdings({ owner }: { owner: string }) {
-  const [reads, setReads] = useState(0)
-  const [result, setResult] = useState<{ read: number; portfolio?: Portfolio; error?: string }>()
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    const address = text.trim()
+    setProblem(!isAddress(address))
+    if (isAddress(address)) onAsk(address)
+  }
+
+  return (
+    <form noValidate onSubmit={submit} className="mt-3">
+      <label htmlFor={id} className="text-sm text-muted">
+        Look at any wallet
+      </label>
+      <div className="mt-1.5 flex gap-2">
+        <input
+          id={id}
+          name="address"
+          value={text}
+          onChange={(event) => {
+            setText(event.target.value)
+            setProblem(false)
+          }}
+          placeholder="Solana address…"
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          aria-invalid={problem}
+          aria-describedby={problem ? `${id}-problem` : undefined}
+          className="h-11 min-w-0 grow border bg-inset px-3 font-mono text-base placeholder:text-faint sm:text-sm"
+        />
+        <button type="submit" className="button">
+          Look
+        </button>
+      </div>
+      {problem && (
+        <p id={`${id}-problem`} role="alert" className="mt-1.5 text-sm text-danger">
+          This is not a Solana address. It has 32 to 44 letters and digits.
+        </p>
+      )}
+    </form>
+  )
+}
+
+// Mounted once per question, so one wallet's answer can never show under another. It reads once, never on a timer.
+function Holdings({ owner, name, retry }: { owner: string; name: string; retry: () => void }) {
+  const [result, setResult] = useState<{ portfolio?: Portfolio; error?: string }>()
 
   useEffect(() => {
     const abort = new AbortController()
     api<Portfolio>(`/api/portfolio?owner=${owner}`, { signal: abort.signal }).then(
-      (portfolio) => !abort.signal.aborted && setResult({ read: reads, portfolio }),
-      (error) => !abort.signal.aborted && setResult({ read: reads, error: messageOf(error) }),
+      (portfolio) => !abort.signal.aborted && setResult({ portfolio }),
+      (error) => !abort.signal.aborted && setResult({ error: messageOf(error) }),
     )
     return () => abort.abort()
-  }, [owner, reads])
+  }, [owner])
 
-  const loading = result?.read !== reads
-  return (
-    <Card
-      action={
-        <button type="button" disabled={loading} onClick={() => setReads(reads + 1)} className={button}>
-          Reload
-        </button>
-      }
-    >
-      <div className="mt-2" aria-live="polite" aria-busy={loading}>
-        {loading ? (
-          <Rows />
-        ) : result?.portfolio ? (
-          <HoldingsList portfolio={result.portfolio} />
-        ) : (
-          <p className="text-sm leading-relaxed [overflow-wrap:anywhere] text-destructive">{result?.error}</p>
-        )}
-      </div>
-    </Card>
-  )
-}
-
-/** While the holdings load: the shape of the list to come. */
-const Rows = () => (
-  <div>
-    <span className="sr-only">Loading holdings…</span>
-    <div className="my-1 h-8 w-36 rounded bg-border motion-safe:animate-pulse" />
-    {[0, 1, 2, 3].map((row) => (
-      <div key={row} className="flex h-15 items-center gap-3">
-        <div className="size-8 rounded-full bg-border motion-safe:animate-pulse" />
-        <div className="h-4 w-24 rounded bg-border motion-safe:animate-pulse" />
-        <div className="ml-auto h-4 w-16 rounded bg-border motion-safe:animate-pulse" />
-      </div>
-    ))}
-  </div>
-)
-
-function HoldingsList({ portfolio }: { portfolio: Portfolio }) {
-  const { lamports, solUsd, tokens, others, cut, unpriced } = portfolio
-  const [shown, setShown] = useState(ROWS)
-  const sol = lamports == null || solUsd == null ? null : (lamports / 1e9) * solUsd
-  const values = [sol, ...tokens.map((token) => token.usd)].filter((value) => value != null)
-  const total = values.length ? values.reduce((sum, value) => sum + value, 0) : null
-  const hidden = tokens.length - shown
-  const notes = [
-    others > 0 && `Plus ${others.toLocaleString('en-US')} NFTs or other assets.`,
-    cut && 'This wallet holds more than one page: only its first 1,000 assets are read.',
-    unpriced > 0 && `${unpriced.toLocaleString('en-US')} tokens were not priced and are not in the total.`,
-  ].filter((note) => note !== false)
+  const { portfolio, error } = result ?? {}
+  const total = portfolio && totalOf(portfolio)
   return (
     <>
-      <p className="text-3xl font-semibold tracking-tight tabular-nums">{dollars(total)}</p>
-      {/* A scrolling region must take the keyboard, so it is focusable and named. */}
-      <div role="region" aria-label="Tokens held" tabIndex={0} className="mt-2 max-h-96 overflow-y-auto">
-        <ul className="divide-y divide-border text-sm">
-          <Row
-            mint={TOKENS.SOL.mint}
-            symbol="SOL"
-            detail="Solana"
-            amount={lamports == null ? 'Not available' : formatUnits(lamports, 9)}
-            usd={sol}
-          />
-          {tokens.slice(0, shown).map((token) => (
-            <Row
-              key={token.mint}
-              mint={token.mint}
-              symbol={token.symbol}
-              detail={shorten(token.mint)} // anyone can name a token SOL: the mint tells them apart
-              amount={formatUnits(token.balance, token.decimals)}
-              usd={token.usd}
-            />
-          ))}
-        </ul>
-        {hidden > 0 && (
-          <button type="button" onClick={() => setShown(shown + ROWS)} className={`my-2 w-full ${button}`}>
-            Show {Math.min(hidden, ROWS)} more of {hidden.toLocaleString('en-US')}
-          </button>
-        )}
-      </div>
-      {notes.map((note) => (
-        <p key={note} className="mt-2 text-xs text-muted">
-          {note}
+      <div className="flex items-end justify-between gap-4 border-y py-3">
+        <p>
+          <span className="block font-medium">{name}</span>
+          <span translate="no" className="font-mono text-xs text-muted">
+            {shorten(owner)}
+          </span>
         </p>
-      ))}
+        <p className="font-mono text-2xl font-semibold tabular-nums @md:text-3xl">
+          {total == null ? '–' : dollars(total)}
+        </p>
+      </div>
+      <p role="status" className="sr-only">
+        {!result ? 'Loading holdings…' : portfolio ? `${name}: ${total == null ? 'no USD value' : dollars(total)}` : ''}
+      </p>
+      {error ? (
+        <div className="flex flex-col items-start gap-4 py-4">
+          <p role="alert" className="text-sm leading-relaxed wrap-anywhere text-danger">
+            {error}
+          </p>
+          <button type="button" onClick={retry} className="button">
+            Try again
+          </button>
+        </div>
+      ) : portfolio ? (
+        <HoldingsList portfolio={portfolio} />
+      ) : (
+        <Rows />
+      )}
     </>
-  )
-}
-
-function Row(row: { mint: string; symbol: string; detail: string; amount: string; usd: number | null }) {
-  return (
-    <li className="flex min-h-15 items-center gap-3 py-2 pr-3">
-      <TokenLogo mint={row.mint} size={32} />
-      <span className="min-w-0 grow">
-        <span translate="no" className="block truncate font-medium">
-          {row.symbol}
-        </span>
-        <span translate="no" className="block text-xs whitespace-nowrap text-muted">
-          {row.detail}
-        </span>
-      </span>
-      <span className="shrink-0 text-right whitespace-nowrap tabular-nums">
-        <span className="block font-medium">{dollars(row.usd)}</span>
-        <span className="block text-xs text-muted">{row.amount}</span>
-      </span>
-    </li>
   )
 }

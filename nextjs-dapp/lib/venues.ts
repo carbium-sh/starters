@@ -1,0 +1,37 @@
+// The names behind the labels in a quote's route. A label that is not here shows as it came.
+// Source: https://carbium.sh/skill/quote.md, "Venue families".
+const VENUES: Record<string, string> = {
+  'r-amm': 'Raydium AMM v4',
+  'r-cpmm': 'Raydium CPMM',
+  'r-clmm': 'Raydium CLMM',
+  'r-lpad': 'Raydium LaunchLab',
+  'o-whirlpool': 'Orca Whirlpool',
+  'o-orca-v1': 'Orca v1',
+  'o-orca-v2': 'Orca v2',
+  'm-dlmm': 'Meteora DLMM',
+  'm-damm': 'Meteora DAMM v1',
+  'm-damm-v2': 'Meteora DAMM v2',
+  'm-dbc': 'Meteora DBC',
+  'm-dbc-hook': 'Meteora DBC, hook',
+  'pump-curve': 'pump.fun',
+  'pump-amm': 'PumpSwap',
+  manifest: 'Manifest',
+  'pancakeswap-v3': 'PancakeSwap v3',
+  byreal: 'Byreal CLMM',
+  xmm: 'Carbium xMM',
+  caracal: 'Caracal',
+  saber: 'Saber',
+  metadao: 'MetaDAO',
+  'sendfun-curve': 'send.fun',
+  'sendfun-amm': 'send.fun AMM',
+  zerofi: 'ZeroFi',
+  bonkswap: 'Bonkswap',
+  guacswap: 'GuacSwap',
+  saros: 'Saros',
+  cropper: 'Cropper',
+  fluxbeam: 'FluxBeam',
+  dexyos: 'DEXYos',
+  'sanctum-lst': 'Stake pool deposit',
+}
+
+export const venueName = (label: string) => (Object.hasOwn(VENUES, label) ? VENUES[label] : label)

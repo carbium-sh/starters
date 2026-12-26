@@ -1,9 +1,26 @@
+'use client'
+
+import { useState } from 'react'
 import { CarbiumTokens } from '@carbium/sdk/tokens'
 
 // Carbium's token API needs no key, so the browser loads token logos from it directly.
 const tokenApi = new CarbiumTokens()
 
-export function TokenLogo({ mint, size }: { mint: string; size: number }) {
+/** A token's logo, or its first letter when it has none. The ring keeps a black logo visible on the dark ground. */
+export function TokenLogo({ mint, symbol, size }: { mint: string; symbol: string; size: number }) {
+  const [missing, setMissing] = useState(false)
+  const shared = 'shrink-0 rounded-full bg-inset ring-1 ring-faint'
+  if (missing) {
+    return (
+      <span
+        aria-hidden="true"
+        className={`${shared} flex items-center justify-center font-mono text-xs text-muted uppercase`}
+        style={{ width: size, height: size }}
+      >
+        {[...symbol][0]}
+      </span>
+    )
+  }
   return (
     // eslint-disable-next-line @next/next/no-img-element -- token logos come from any mint
     <img
@@ -12,7 +29,8 @@ export function TokenLogo({ mint, size }: { mint: string; size: number }) {
       width={size}
       height={size}
       loading="lazy"
-      className="shrink-0 rounded-full bg-cream"
+      onError={() => setMissing(true)}
+      className={shared}
       style={{ width: size, height: size }}
     />
   )

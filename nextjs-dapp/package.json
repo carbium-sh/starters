@@ -16,6 +16,9 @@
   },
   "dependencies": {
     "@carbium/sdk": "0.2.8",
+    "@fontsource-variable/inter": "6.0.0",
+    "@fontsource-variable/jetbrains-mono": "6.0.0",
+    "@fontsource-variable/space-grotesk": "6.0.0",
     "@solana/kit": "8.7.0",
     "@solana/kit-plugin-wallet": "0.24.0",
     "@solana/react": "8.7.0",

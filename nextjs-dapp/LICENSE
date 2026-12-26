@@ -22,7 +22,7 @@ SOFTWARE.
 
 ---
 
-components/grid-background.tsx, components/theme-toggle.tsx, components/wallet-button.tsx and app/globals.css derive from
+components/theme-toggle.tsx and components/wallet-button.tsx derive from
 https://github.com/solana-foundation/templates, under this licence:
 
 MIT License

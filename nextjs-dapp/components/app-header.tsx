@@ -3,11 +3,11 @@ import { WalletButton } from './wallet-button'
 
 export function AppHeader({ title }: { title: string }) {
   return (
-    <header className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
-      <div className="flex shrink-0 items-center gap-2.5 font-semibold tracking-tight">
+    <header className="relative z-20 flex items-center justify-between gap-3 border-b py-3">
+      <div className="flex shrink-0 items-center gap-3">
         {/* eslint-disable-next-line @next/next/no-img-element -- an SVG needs no resizing */}
-        <img src="/icon.svg" alt="" width={28} height={28} className="rounded-md" />
-        <span className="whitespace-nowrap max-sm:sr-only">{title}</span>
+        <img src="/icon.svg" alt="" width={32} height={32} />
+        <span className="font-mono text-xs tracking-[0.14em] whitespace-nowrap uppercase max-sm:sr-only">{title}</span>
       </div>
       <div className="flex shrink-0 items-center gap-2">
         <ThemeToggle />

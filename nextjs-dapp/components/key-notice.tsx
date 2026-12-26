@@ -7,11 +7,9 @@ import { onNotice, readNotice } from '@/lib/api'
 export function KeyNotice() {
   const notice = useSyncExternalStore(onNotice, readNotice, () => undefined)
   return (
-    <div role="status">
+    <div role="status" className="empty:hidden">
       {notice && (
-        <p className="mt-6 rounded-xl border border-amber-600/40 bg-amber-500/10 px-4 py-3 text-sm leading-relaxed text-amber-900 dark:text-amber-200">
-          {notice}
-        </p>
+        <p className="border border-quote/50 bg-quote/10 px-4 py-3 text-sm leading-relaxed text-quote-text">{notice}</p>
       )}
     </div>
   )

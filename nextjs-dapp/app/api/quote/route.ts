@@ -5,13 +5,14 @@ import { limit } from '@/lib/limit'
 import { formatToken, SLIPPAGE_BPS, type Quote } from '@/lib/quote'
 
 export async function POST(request: Request) {
-  return answer(async (): Promise<Quote & { notice?: string }> => {
+  return answer(async (): Promise<Quote & { notice: string | null }> => {
     const body = await fields(request, ['inputMint', 'outputMint', 'amount'])
     const asked = {
       src_mint: address(body.inputMint, 'inputMint'),
       dst_mint: address(body.outputMint, 'outputMint'),
       amount_in: baseUnits(body.amount, 'amount'),
       slippage_bps: SLIPPAGE_BPS,
+      usd: true,
     }
     limit(request, 'quote')
     const { result: quote, notice } = await quotes((carbium) => carbium.quote.quote(asked)).catch((error: unknown) => {
@@ -28,7 +29,14 @@ export async function POST(request: Request) {
       destAmountOut: quote.destAmountOut,
       minAmountOut: quote.minAmountOut,
       platformFee: quote.platformFee,
-      route: quote.routePlan.map((leg) => ({ hop: leg.hop, percent: leg.percent, label: leg.swapInfo.label })),
+      srcUsd: quote.srcAmountUsd ?? null,
+      dstUsd: quote.dstAmountUsd ?? null,
+      route: quote.routePlan.map(({ hop, percent, swapInfo }) => ({
+        hop,
+        percent,
+        label: swapInfo.label,
+        to: swapInfo.outputMint,
+      })),
       notice,
     }
   })

@@ -1,394 +1,270 @@
 'use client'
 
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import {
-  getBase58Decoder,
-  getBase64Encoder,
-  getTransactionDecoder,
-  signAndSendTransactionWithSigners,
-} from '@solana/kit'
+import { useId, type FormEvent, type ReactNode } from 'react'
 import { useConnectedWallet } from '@solana/kit-plugin-wallet/react'
-import { api, messageOf } from '@/lib/api'
-import {
-  formatToken,
-  formatUnits,
-  fromBaseUnits,
-  QUOTE_LIFETIME_MS,
-  refuseQuote,
-  refuseTransaction,
-  SLIPPAGE_BPS,
-  toBaseUnits,
-  TOKENS,
-  type Asked,
-  type Quote,
-  type Side,
-} from '@/lib/quote'
+import { HIGH_LOSS, lossOf, lossRefusal, TOKENS, type Side } from '@/lib/quote'
+import { received, useLiveQuote } from '@/lib/use-live-quote'
+import { useReview } from '@/lib/use-review'
 import { client, explorerUrl, useWalletReady } from '@/lib/wallet'
+import { QuoteDetails, Loading, worth } from './quote-details'
+import { QuoteDial } from './quote-dial'
+import { ReviewSteps } from './review-steps'
+import { partly, RouteFlow } from './route-flow'
 import { TokenLogo } from './token-logo'
-import { primaryButton, WalletButton } from './wallet-button'
+import { WalletButton } from './wallet-button'
 
-type Held = { quote: Quote; asked: Asked; expiresAt: number }
-
-const FIRST = { from: 'SOL', amount: '0.01' } as const
-const other = (side: Side): Side => (side === 'SOL' ? 'USDC' : 'SOL')
-
-/** One quote, held to what was asked for. */
-async function askQuote(from: Side, amount: string): Promise<Held> {
-  const asked: Asked = {
-    src_mint: TOKENS[from].mint,
-    dst_mint: TOKENS[other(from)].mint,
-    amount_in: toBaseUnits(amount, TOKENS[from].decimals),
-    slippage_bps: SLIPPAGE_BPS,
-  }
-  const expiresAt = Date.now() + QUOTE_LIFETIME_MS
-  const quote = await api<Quote>('/api/quote', {
-    body: { inputMint: asked.src_mint, outputMint: asked.dst_mint, amount: asked.amount_in },
-  })
-  const why = refuseQuote(quote, asked)
-  if (why.length) throw new Error(`Quote refused: ${why.join('; ')}.`)
-  return { quote, asked, expiresAt }
+const STATUS = {
+  loading: 'Getting a quote…',
+  live: 'Live, renews itself',
+  expired: 'Expired',
+  paused: 'Paused after five quiet minutes',
+  failed: 'No quote',
+  empty: 'Enter an amount',
 }
 
 export function QuoteCard() {
   const ready = useWalletReady()
   const wallet = useConnectedWallet(client)
   const connected = ready ? wallet : null
-
-  const [from, setFrom] = useState<Side>(FIRST.from)
-  const [amount, setAmount] = useState<string>(FIRST.amount)
-  const [held, setHeld] = useState<Held>()
-  const [expired, setExpired] = useState(false)
-  const [busy, setBusy] = useState<'quote' | 'wallet' | undefined>('quote') // the first quote is asked for on load
-  const [problem, setProblem] = useState<string>()
-  const [error, setError] = useState<string>()
-  const [signature, setSignature] = useState<string>()
-  // Raised by every new quote and every changed input: an answer to an older number is dropped.
-  const turn = useRef(0)
-  const input = useRef<HTMLInputElement>(null)
-
-  const to = other(from)
-
-  // The page opens with one live quote, wallet or not.
-  useEffect(() => {
-    let mounted = true
-    const current = () => mounted && turn.current === 0
-    askQuote(FIRST.from, FIRST.amount)
-      .then(
-        (first) => current() && setHeld(first),
-        (cause) => current() && setError(messageOf(cause)),
-      )
-      .finally(() => current() && setBusy(undefined))
-    return () => {
-      mounted = false
-    }
-  }, [])
-
-  // One timeout per quote, to turn the button off. Nothing is asked again on its own.
-  useEffect(() => {
-    if (!held) return
-    const timer = setTimeout(() => setExpired(true), held.expiresAt - Date.now())
-    return () => clearTimeout(timer)
-  }, [held])
-
-  function clear() {
-    turn.current += 1
-    setHeld(undefined)
-    setExpired(false)
-    setBusy(undefined)
-    setProblem(undefined)
-    setError(undefined)
-    setSignature(undefined)
-  }
-
-  async function getQuote(side: Side, value: string) {
-    clear()
-    try {
-      toBaseUnits(value, TOKENS[side].decimals)
-    } catch (cause) {
-      setProblem(messageOf(cause))
-      return input.current?.focus()
-    }
-    const mine = turn.current
-    setBusy('quote')
-    try {
-      const next = await askQuote(side, value)
-      if (mine === turn.current) setHeld(next)
-    } catch (cause) {
-      if (mine === turn.current) setError(messageOf(cause))
-    } finally {
-      if (mine === turn.current) setBusy(undefined)
-    }
-  }
+  const { review, start, clear } = useReview()
+  const reviewing = review?.running ?? false
+  const live = useLiveQuote(reviewing)
+  const { status, held, from, to, amount } = live
+  const quote = held?.quote
+  const dim = status === 'live' || reviewing ? '' : 'opacity-45'
+  const tooMuch = quote && lossRefusal(lossOf(quote))
+  const stopped = status === 'paused' || status === 'failed'
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (!busy) void getQuote(from, amount)
+    if (reviewing) return
+    clear()
+    live.renew()
   }
 
-  // The other way round starts from what you would have received.
-  function turnAround() {
-    const next = held ? fromBaseUnits(held.quote.destAmountOut, TOKENS[to].decimals) : amount
-    setFrom(to)
-    setAmount(next)
-    void getQuote(to, next)
-  }
-
-  // One click, one unsigned transaction. The wallet shows it, then signs and sends it itself.
-  async function reviewInWallet() {
-    if (!held || !connected?.signer || busy) return
-    if (Date.now() >= held.expiresAt) return setExpired(true)
-    const { quote, asked } = held
-    const user = connected.account.address
-    setBusy('wallet')
-    setError(undefined)
-    try {
-      const { transaction } = await api<{ transaction: string }>('/api/swap', {
-        body: {
-          quoteId: quote.quoteId,
-          userPubkey: user,
-          inputMint: quote.inputMint,
-          outputMint: quote.outputMint,
-          srcAmountIn: quote.srcAmountIn,
-          minAmountOut: quote.minAmountOut,
-        },
-      })
-      const why = refuseTransaction(transaction, user, quote, asked)
-      if (why.length) throw new Error(`Not passed to the wallet: ${why.join('; ')}.`)
-      if (Date.now() >= held.expiresAt) return setExpired(true) // it ran out while the transaction was built
-      const decoded = getTransactionDecoder().decode(getBase64Encoder().encode(transaction))
-      const sent = await signAndSendTransactionWithSigners([connected.signer], decoded)
-      setHeld(undefined)
-      setSignature(getBase58Decoder().decode(sent))
-    } catch (cause) {
-      setError(messageOf(cause))
-    } finally {
-      setBusy(undefined)
+  // The one button of a connected wallet: it reviews a live quote and renews one that has stopped.
+  async function press() {
+    if (stopped) {
+      clear()
+      live.renew()
+    } else if (status === 'live' && held && connected && !tooMuch) {
+      if (await start(held, connected)) live.renew(true) // that quote is used: the next one stands ready
     }
   }
 
-  const loading = busy === 'quote'
-  const sending = busy === 'wallet'
-  const stale = expired && !sending
-  const fresh = held && !stale
-
   return (
     <section
-      aria-labelledby="swap-title"
-      className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6"
+      aria-labelledby="quote-title"
+      className="panel @container flex flex-col p-4 [--mark:var(--color-quote)] sm:p-6"
     >
-      <form noValidate onSubmit={submit}>
-        <div className="flex min-h-11 items-center justify-between gap-3">
-          <h2 id="swap-title" className="font-semibold">
-            Swap
-          </h2>
-          {/* Enter in the amount presses this one. */}
-          <button type="submit" disabled={busy !== undefined} className={quietButton}>
-            <svg {...icon} className={loading ? 'motion-safe:animate-spin' : undefined}>
-              <path d="M21 12a9 9 0 1 1-2.6-6.4L21 8" />
-              <path d="M21 3v5h-5" />
-            </svg>
-            New quote
-          </button>
-        </div>
-
-        <div className="mt-2 rounded-xl border border-border bg-background px-4 py-3 focus-within:border-primary">
-          <label htmlFor="amount" className="block text-xs font-medium text-muted">
-            You pay
-          </label>
-          <div className="flex items-center gap-3">
-            <input
-              ref={input}
-              id="amount"
-              name="amount"
-              value={amount}
-              inputMode="decimal"
-              autoComplete="off"
-              spellCheck={false}
-              disabled={sending}
-              aria-invalid={problem !== undefined}
-              aria-describedby={problem ? 'amount-problem' : undefined}
-              onChange={(event) => {
-                setAmount(event.target.value)
-                clear()
-              }}
-              className="h-11 w-full min-w-0 bg-transparent text-2xl font-semibold tabular-nums outline-none disabled:opacity-50"
-            />
-            <TokenName side={from} />
+      <form noValidate onSubmit={submit} className="flex grow flex-col">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 id="quote-title" className="font-display text-2xl font-semibold">
+              Quote
+            </h2>
+            <p className="label mt-1">{STATUS[status]}</p>
           </div>
-          {problem && (
-            <p id="amount-problem" className="pb-1 text-sm text-destructive">
-              {problem}
-            </p>
-          )}
+          <QuoteDial
+            expiresAt={status === 'live' ? held?.expiresAt : undefined}
+            // With a wallet connected the main button renews. Without one it opens the wallets, so the dial does.
+            onRenew={stopped && !connected ? () => live.renew() : undefined}
+          />
         </div>
 
-        <div className="relative z-10 -my-3 flex justify-center">
+        <Field
+          label="You pay"
+          side={from}
+          note={quote && status !== 'empty' ? worth(quote.srcUsd) : ''}
+          problem={live.problem}
+        >
+          {(id, described) => (
+            <div className="fit h-12 min-w-0 grow" style={{ ['--n' as string]: Math.max(amount.length, 4) }}>
+              <input
+                id={id}
+                name="amount"
+                value={amount}
+                inputMode="decimal"
+                autoComplete="off"
+                spellCheck={false}
+                readOnly={reviewing}
+                aria-invalid={live.problem !== undefined}
+                aria-describedby={described}
+                onChange={(event) => {
+                  clear()
+                  live.type(event.target.value)
+                }}
+                className="size-full bg-transparent text-right font-mono font-semibold tabular-nums outline-none"
+              />
+            </div>
+          )}
+        </Field>
+
+        <div className="relative z-10 -my-[1.4375rem] flex justify-center">
           <button
             type="button"
-            disabled={sending}
+            disabled={reviewing}
             aria-label={`Swap ${to} to ${from} instead`}
-            onClick={turnAround}
-            className="flex size-11 cursor-pointer items-center justify-center rounded-full border border-border bg-card shadow-sm transition hover:bg-cream disabled:cursor-not-allowed disabled:opacity-50"
+            onClick={() => {
+              clear()
+              live.turnAround()
+            }}
+            className="button size-11 rounded-full px-0"
           >
-            <svg {...icon}>
-              <path d="M7 4v16m0 0-3-3m3 3 3-3" />
-              <path d="M17 20V4m0 0-3 3m3-3 3 3" />
+            <svg
+              viewBox="0 0 24 24"
+              className="size-4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              aria-hidden="true"
+            >
+              <path d="M7 4v16m0 0-3-3m3 3 3-3M17 20V4m0 0-3 3m3-3 3 3" />
             </svg>
           </button>
         </div>
 
-        <div className="rounded-xl border border-border bg-cream px-4 py-3" aria-live="polite" aria-busy={loading}>
-          <p className="text-xs font-medium text-muted">You receive about</p>
-          <div className="flex h-11 items-center gap-3">
-            <p className={`w-full min-w-0 truncate text-2xl font-semibold tabular-nums ${stale ? 'opacity-50' : ''}`}>
-              {held ? (
-                formatUnits(held.quote.destAmountOut, TOKENS[to].decimals)
-              ) : loading ? (
-                <Loading className="h-7 w-32" />
-              ) : (
-                <span className="text-muted">0</span>
-              )}
-            </p>
-            <TokenName side={to} />
+        <Field label="You receive" side={to} note={quote ? worth(quote.dstUsd) : ''} gold>
+          {(id) => (
+            <div
+              className="fit h-12 min-w-0 grow"
+              style={{ ['--n' as string]: Math.max(held ? received(held).length : 0, 4) }}
+            >
+              <output
+                aria-live="off" // renewals are not read out: the line below says what a visitor asked for
+                id={id}
+                className={`flex h-full items-center justify-end font-mono font-semibold whitespace-nowrap text-quote-text tabular-nums transition-opacity ${dim}`}
+              >
+                {held ? received(held) : status === 'loading' ? <Loading className="h-7 w-28" /> : '–'}
+              </output>
+            </div>
+          )}
+        </Field>
+        <p role="status" className="sr-only">
+          {live.said}
+        </p>
+
+        <div className="mt-5 grid grow gap-x-8 gap-y-5 @xl:grid-cols-2">
+          <div className={`transition-opacity ${dim}`}>
+            <QuoteDetails quote={quote} rates={live.rates} loading={status === 'loading'} />
+          </div>
+          <div className="flex min-h-40 flex-col">
+            <h3 className="label mb-3">{review ? 'Checks before your wallet opens' : 'Route'}</h3>
+            {review ? (
+              <ReviewSteps review={review} />
+            ) : (
+              // It scrolls when a split is long, so it takes the keyboard.
+              <div
+                role="region"
+                aria-label="Route"
+                tabIndex={0}
+                className={`grow basis-32 overflow-y-auto transition-opacity ${dim}`}
+              >
+                {quote && <RouteFlow quote={quote} />}
+              </div>
+            )}
           </div>
         </div>
 
-        <QuoteDetails held={held} loading={loading} stale={stale} />
-
-        {error && (
-          <p role="alert" className="mt-4 text-sm leading-relaxed [overflow-wrap:anywhere] text-destructive">
-            {error}
-          </p>
-        )}
-        {signature && (
-          <p role="status" className="mt-4 text-sm leading-relaxed">
-            Your wallet sent the transaction.{' '}
-            <a
-              href={explorerUrl(`/tx/${signature}`)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-medium underline"
-            >
-              See on the explorer whether it landed
-            </a>
-          </p>
-        )}
-
-        <div className="mt-4">
-          {!fresh ? (
-            <button type="submit" disabled={busy !== undefined} className={`w-full ${primaryButton}`}>
-              {loading ? 'Getting a quote…' : stale ? 'Quote expired. Get a new one' : 'Get a quote'}
-            </button>
-          ) : !connected ? (
-            <WalletButton wide />
-          ) : (
-            <button
-              type="button"
-              disabled={sending || !connected.signer}
-              onClick={reviewInWallet}
-              className={`w-full ${primaryButton}`}
-            >
-              {sending
-                ? 'Checking, then your wallet opens…'
-                : connected.signer
-                  ? 'Review in my wallet'
-                  : 'Read-only account'}
-            </button>
-          )}
+        <div className="my-4 flex min-h-11 items-center text-sm leading-relaxed">
+          <Message live={live} review={review} tooMuch={tooMuch} />
         </div>
+
+        {connected ? (
+          <button
+            type="button"
+            id="review"
+            // Not disabled: the focus stays here while a quote loads.
+            aria-disabled={!stopped && (status !== 'live' || reviewing || !!tooMuch || !connected.signer)}
+            onClick={press}
+            className="button button-go corner"
+          >
+            {stopped
+              ? 'Get a new quote'
+              : reviewing
+                ? 'Checking…'
+                : connected.signer
+                  ? 'Review in wallet'
+                  : 'This account is read only'}
+          </button>
+        ) : (
+          <WalletButton main />
+        )}
       </form>
     </section>
   )
 }
 
-const icon = {
-  width: 16,
-  height: 16,
-  viewBox: '0 0 24 24',
-  fill: 'none',
-  stroke: 'currentColor',
-  strokeWidth: 2,
-  strokeLinecap: 'round',
-  strokeLinejoin: 'round',
-  'aria-hidden': true,
-} as const
-
-const Loading = ({ className }: { className: string }) => (
-  <span className={`inline-block rounded bg-border align-middle motion-safe:animate-pulse ${className}`} />
-)
-
-function TokenName({ side }: { side: Side }) {
-  return (
-    <span translate="no" className="flex shrink-0 items-center gap-2 font-semibold">
-      <TokenLogo mint={TOKENS[side].mint} size={24} />
-      {side}
-    </span>
-  )
+/** One line for whatever matters most now, in a place that is always there: the card does not jump. */
+function Message(props: {
+  live: ReturnType<typeof useLiveQuote>
+  review: ReturnType<typeof useReview>['review']
+  tooMuch?: string
+}) {
+  const { live, review, tooMuch } = props
+  if (review?.signature) {
+    return (
+      <p role="status">
+        Your wallet sent the transaction.{' '}
+        <a
+          href={explorerUrl(`/tx/${review.signature}`)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-medium underline underline-offset-4"
+        >
+          See on the explorer whether it landed
+        </a>
+      </p>
+    )
+  }
+  const refusal = review?.why ?? live.error ?? tooMuch
+  if (refusal) {
+    return (
+      <p role="alert" className="wrap-anywhere text-danger">
+        {refusal}
+      </p>
+    )
+  }
+  const quote = live.held?.quote
+  const less = live.held && partly(live.held.quote, live.held.asked.amount_in)
+  if (less) return <p className="text-danger">{less}</p>
+  const loss = quote ? lossOf(quote) : 0
+  if (loss === null) return <p>The price could not be compared with the market. Check it yourself before you sign.</p>
+  if (loss >= HIGH_LOSS) {
+    return <p className="text-danger">This swap is worth less than what you pay for it. A smaller amount loses less.</p>
+  }
+  return <p className="text-muted">Nothing moves before you confirm it in your own wallet.</p>
 }
 
-// Every name and amount comes from the quote itself, not from what the form shows.
-function QuoteDetails({ held, loading, stale }: { held?: Held; loading: boolean; stale: boolean }) {
-  if (!held && !loading) return null
-  const { quote, asked } = held ?? {}
-  const rows: [name: string, value: string | undefined][] = [
-    ['At least', quote && formatToken(quote.minAmountOut, quote.outputMint)],
-    ['Rate', quote && rate(quote)],
-  ]
-  if (!quote || quote.platformFee) {
-    const fee = quote?.platformFee
-    rows.push([`Router fee${fee ? ` (${fee.feeBps / 100}%)` : ''}`, fee && formatToken(fee.amount, fee.mint)])
-  }
+function Field(props: {
+  label: string
+  side: Side
+  note: string
+  problem?: string
+  gold?: boolean
+  children: (id: string, described: string | undefined) => ReactNode
+}) {
+  const { label, side, note, problem, gold } = props
+  const id = useId()
   return (
-    <div className={`mt-4 text-sm ${stale ? 'opacity-50' : ''}`}>
-      {quote && asked && quote.srcAmountIn !== asked.amount_in && (
-        <p className="mb-2 text-destructive">
-          Only {formatToken(quote.srcAmountIn, quote.inputMint)} of the {formatToken(asked.amount_in, quote.inputMint)}{' '}
-          you asked for can fill.
-        </p>
-      )}
-      <dl className="space-y-2">
-        {rows.map(([name, value]) => (
-          <div key={name} className="flex flex-wrap justify-between gap-x-4">
-            <dt className="text-muted">{name}</dt>
-            <dd className="text-right font-medium whitespace-nowrap tabular-nums">
-              {value ?? <Loading className="h-4 w-28" />}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      <h3 className="mt-3 text-muted">Route</h3>
-      <ul className="mt-1.5 max-h-28 space-y-1.5 overflow-y-auto">
-        {(quote?.route ?? [undefined]).map((leg, index) => (
-          <li
-            key={index}
-            translate="no"
-            className="flex h-9 items-center justify-between gap-3 rounded-lg bg-cream px-3 font-mono text-xs"
-          >
-            {leg ? (
-              <>
-                <span className="min-w-0 truncate">
-                  {leg.hop + 1}. {leg.label}
-                </span>
-                <span className="tabular-nums">{leg.percent}%</span>
-              </>
-            ) : (
-              <Loading className="h-4 w-24" />
-            )}
-          </li>
-        ))}
-      </ul>
+    <div
+      className={`mt-3 border bg-inset px-4 py-3 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-brand-text ${gold ? 'border-b-quote' : ''}`}
+    >
+      <div className="flex flex-col gap-x-4 @md:flex-row @md:items-center">
+        <label htmlFor={id} className="shrink-0 whitespace-nowrap text-muted">
+          {label}
+        </label>
+        <div className="flex min-w-0 grow items-center gap-3">
+          {props.children(id, problem ? `${id}-problem` : undefined)}
+          <span translate="no" className="flex shrink-0 items-center gap-2 text-lg font-semibold">
+            <TokenLogo key={side} mint={TOKENS[side].mint} symbol={side} size={24} />
+            {side}
+          </span>
+        </div>
+      </div>
+      <p id={`${id}-problem`} className={`label min-h-4 text-right ${problem ? 'text-danger' : ''}`}>
+        {problem ?? note}
+      </p>
     </div>
   )
 }
-
-function rate({ inputMint, outputMint, srcAmountIn, destAmountOut }: Quote): string | undefined {
-  const [paid, received] = [inputMint, outputMint].map((mint) =>
-    Object.entries(TOKENS).find(([, token]) => token.mint === mint),
-  )
-  if (!paid || !received) return
-  const price = Number(destAmountOut) / 10 ** received[1].decimals / (Number(srcAmountIn) / 10 ** paid[1].decimals)
-  return `1 ${paid[0]} = ${price.toLocaleString('en-US', { maximumSignificantDigits: 6 })} ${received[0]}`
-}
-
-const quietButton =
-  'flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-medium whitespace-nowrap transition hover:bg-cream disabled:cursor-not-allowed disabled:opacity-50'

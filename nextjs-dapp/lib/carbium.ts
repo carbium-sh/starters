@@ -26,10 +26,10 @@ let refused: { why: string; until: number } | undefined
  * Runs quote, swap or prices with the key or, when the key gets no quotes, without it: Carbium answers these three to
  * anyone, 30 calls a minute per IP address. The notice says so on the page. A wrong key is an error, never passed over.
  */
-export async function quotes<T>(work: (carbium: Carbium) => Promise<T>): Promise<{ result: T; notice?: string }> {
+export async function quotes<T>(work: (carbium: Carbium) => Promise<T>): Promise<{ result: T; notice: string | null }> {
   if (!refused || Date.now() >= refused.until) {
     try {
-      return { result: await work(carbium()) }
+      return { result: await work(carbium()), notice: null }
     } catch (error) {
       const why = hasKey() && isCarbiumError(error) && error.reason ? NO_QUOTES[error.reason] : undefined
       if (!why) throw error
@@ -46,6 +46,8 @@ export class Refusal extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** The check that refused, for the page's list of checks. */
+    readonly check?: 'transaction' | 'simulation',
   ) {
     super(message)
   }
@@ -74,8 +76,25 @@ export async function fields<K extends string>(request: Request, names: readonly
   return body as Record<K, unknown>
 }
 
+/** What Carbium says of the pair, the amount or the wallet, by its code or, for a refused build, the code in its data. */
+const PLAIN: Record<string, string> = {
+  '-32051': 'No route for this amount. Try a smaller one.',
+  '-32053': 'No pool can pay this amount. Try a smaller one.',
+  '-32054': 'Nothing trades this token now.',
+  '-32055': 'No route for this amount fits in one transaction. Try a smaller one.',
+  '-32095': 'This quote has expired. Get a new one.',
+  lamports_short: 'This wallet does not hold enough SOL for the swap, the network fee and the rent.',
+  payer_absent: 'This wallet does not hold enough SOL for the swap, the network fee and the rent.',
+  token_short: 'This wallet does not hold enough of the token you pay with.',
+  token_account_absent: 'This wallet does not hold the token you pay with.',
+  token_frozen: 'The token you pay with is frozen in this wallet.',
+}
+
 /** Carbium's refusal in words for the page. */
 export function words(error: CarbiumError): string {
+  const detail = (error.data as { code?: unknown } | null | undefined)?.code
+  const known = PLAIN[String(detail)] ?? PLAIN[String(error.code)]
+  if (known) return known
   const wait = error.retryAfterMs ? `in ${Math.ceil(error.retryAfterMs / 1000)} seconds` : 'in a minute'
   if (error.reason === 'PUBLIC_LIMITED') {
     return `The 30 calls a minute that Carbium answers without a key are used up. Try again ${wait}. A free key with the Quote module has a limit of its own.`
@@ -92,9 +111,9 @@ export function words(error: CarbiumError): string {
   if (error.reason === 'UNKNOWN_KEY' || (error.kind === 'auth' && !error.httpStatus)) {
     return `Carbium does not know the key in CARBIUM_KEY. Copy the whole service key (it starts with c_serv_) from carbium.sh. ${HOW_TO_SET}`
   }
-  if (error.kind === 'auth') return `Carbium refused the key in CARBIUM_KEY: ${error.message}. See it at carbium.sh.`
+  if (error.kind === 'auth') return 'Carbium refused the key in CARBIUM_KEY. See its state at carbium.sh.'
   if (error.kind === 'transport') return 'Carbium did not answer. Check the connection and try again.'
-  return error.message
+  return 'Carbium could not answer this one. Get a new quote and try again.'
 }
 
 // Every route answers JSON. A refusal Carbium sends with HTTP 200 (no route, a wallet that cannot pay) becomes 422, a
@@ -103,8 +122,11 @@ export async function answer(work: () => Promise<object>): Promise<Response> {
   try {
     return Response.json(await work())
   } catch (error) {
-    if (error instanceof Refusal) return Response.json({ error: error.message }, { status: error.status })
+    if (error instanceof Refusal) {
+      return Response.json({ error: error.message, check: error.check }, { status: error.status })
+    }
     if (!isCarbiumError(error)) throw error
+    console.error(`Carbium: ${error.message}`) // the page says it in plain words, the log has the request id
     const { httpStatus, kind, code } = error
     const status = httpStatus >= 400 ? httpStatus : httpStatus === 200 ? 422 : kind === 'auth' ? 401 : 502
     return Response.json({ error: words(error), kind, code }, { status })
