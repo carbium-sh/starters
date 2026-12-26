@@ -4,6 +4,8 @@ node_modules/
 out/
 next-env.d.ts
 *.tsbuildinfo
+.vercel
+.DS_Store
 
 # Keys: CARBIUM_KEY lives in .env, which is never committed
 .env

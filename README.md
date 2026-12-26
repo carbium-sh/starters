@@ -7,7 +7,7 @@ Get a free key at [carbium.sh](https://carbium.sh). [API docs](https://carbium.s
 
 | Starter | What it does | Language | Plan |
 | --- | --- | --- | --- |
-| [nextjs-dapp](nextjs-dapp) | A page that connects a browser wallet, shows its SOL and tokens with USD values, quotes a swap and has the server build the unsigned transaction the wallet signs and sends. | TypeScript, Next.js | FREE |
+| [nextjs-dapp](nextjs-dapp) | An app you can deploy to Vercel: a live quote for anyone, a connected wallet's SOL and tokens in USD, and an unsigned swap the server builds and the wallet signs and sends. | TypeScript, Next.js | FREE |
 | [node-indexer](node-indexer) | Streams every transaction that touches one program from Carbon Stream into Postgres, with a backfill over RPC at start and after a gap. | TypeScript | DEV |
 | [rust-stream](rust-stream) | Prints each slot, and each transaction that touches the accounts you watch, from Carbon Stream as one JSON line. | Rust | DEV |
 | [python-pipeline](python-pipeline) | Loads a wallet's transaction history into SQLite and a CSV, adding only what is new on each run. | Python | FREE |

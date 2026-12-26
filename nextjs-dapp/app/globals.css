@@ -1,0 +1,210 @@
+@import 'tailwindcss';
+
+/* Dark is the default; next-themes puts "light" on <html>. The hues hold across both, their text shades do not. */
+:root {
+  --ground: #0e0e0e;
+  --surface: #141414;
+  --inset: #0b0b0c;
+  --line: #232326;
+  --line-strong: #3f3f45;
+  --text: #f4f4f5;
+  --muted: #a1a1aa;
+  --faint: #8b8b94;
+  --brand-text: #d9a6f5;
+  --quote-text: #e8b33c;
+  --data-text: #38b6ff;
+  --danger: #ff7472;
+  --wash: rgb(186 57 247 / 0.13);
+}
+
+.light {
+  --ground: #f6f6f7;
+  --surface: #ffffff;
+  --inset: #f0f0f2;
+  --line: #dfdfe4;
+  --line-strong: #b7b7bf;
+  --text: #141416;
+  --muted: #54545c;
+  --faint: #66666d;
+  --brand-text: #8b2fbf;
+  --quote-text: #141416; /* gold is no colour for text on white: there it is the bar beneath */
+  --data-text: #1e71ab;
+  --danger: #b91c1a;
+  --wash: rgb(186 57 247 / 0.1);
+}
+
+@theme inline {
+  --color-ground: var(--ground);
+  --color-surface: var(--surface);
+  --color-inset: var(--inset);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-foreground: var(--text);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-brand: #ba39f7;
+  --color-brand-text: var(--brand-text);
+  --color-quote: #e8b33c;
+  --color-quote-text: var(--quote-text);
+  --color-go: #2ccfb0;
+  --color-ink: #0e0e0e;
+  --color-data-text: var(--data-text);
+  --color-danger: var(--danger);
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-space-grotesk), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+}
+
+@layer base {
+  * {
+    @apply border-line;
+  }
+
+  body {
+    @apply bg-ground font-sans text-foreground antialiased;
+  }
+
+  button,
+  a,
+  input {
+    touch-action: manipulation;
+  }
+
+  button:not(:disabled, [aria-disabled='true']) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--brand-text);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: rgb(186 57 247 / 0.3);
+  }
+}
+
+@layer components {
+  /* A panel: a hairline, square corners, and two of them marked in the panel's own hue. */
+  .panel {
+    @apply relative min-w-0 border bg-surface;
+
+    &::before,
+    &::after {
+      content: '';
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      pointer-events: none;
+      border: 0 solid var(--mark);
+    }
+    &::before {
+      inset: -1px auto auto -1px;
+      border-width: 2px 0 0 2px;
+    }
+    &::after {
+      inset: auto -1px -1px auto;
+      border-width: 0 2px 2px 0;
+    }
+  }
+
+  .button {
+    @apply relative inline-flex min-h-11 items-center justify-center gap-2 border border-line-strong bg-surface px-4 text-sm font-medium whitespace-nowrap transition-colors hover:bg-inset disabled:opacity-50;
+  }
+
+  /* The one main button of the quote card. */
+  .button-go {
+    --corner: #2ccfb0;
+    @apply min-h-13 w-full border-go bg-go text-base font-semibold text-ink hover:bg-[#53dcc2] aria-disabled:cursor-not-allowed aria-disabled:border-line-strong aria-disabled:bg-inset aria-disabled:text-muted;
+  }
+
+  .button-brand {
+    @apply border-brand/60 bg-brand/10 hover:bg-brand/20;
+  }
+
+  /* The register corner of a main button. */
+  .corner::after {
+    content: '';
+    position: absolute;
+    inset: -4px -4px auto auto;
+    width: 10px;
+    height: 10px;
+    border: solid var(--corner, var(--color-brand));
+    border-width: 2px 2px 0 0;
+    pointer-events: none;
+  }
+
+  /* A number that must never be cut: its type shrinks with its length (--n, in characters) to the width there is. */
+  .fit {
+    container-type: inline-size;
+
+    & > * {
+      font-size: clamp(0.6875rem, calc(100cqi / (var(--n) * 0.62)), 2.25rem);
+    }
+  }
+
+  /* A list of rows of one height that shows whole ones only: six on a phone, on a wide page as many as fit. */
+  .whole-rows {
+    --row: 4.25rem;
+
+    & > * {
+      max-height: calc(6 * var(--row));
+    }
+
+    @container (width >= 28rem) {
+      --row: 3.75rem;
+    }
+
+    @media (width >= 64rem) {
+      container-type: size;
+      flex: 1 0 14rem;
+
+      & > * {
+        max-height: round(down, 100cqh, var(--row));
+      }
+    }
+  }
+
+  /* A scrolling list fades where it is cut, and only there: at its end, or when all of it fits, there is no fade. */
+  .fade-cut {
+    @supports (animation-timeline: scroll()) {
+      mask-image: linear-gradient(to bottom, #000 calc(100% - var(--cut)), transparent);
+      animation: cut-end linear both;
+      animation-timeline: scroll(self);
+    }
+  }
+
+  .label {
+    @apply font-mono text-xs tracking-wide text-muted;
+  }
+}
+
+/* The cells of a route come in from the left once, when a quote arrives, and rest where they stand without motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .cell {
+    animation: cell-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
+@property --cut {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes cut-end {
+  from,
+  85% {
+    --cut: 3rem;
+  }
+  to {
+    --cut: 0px;
+  }
+}
+
+@keyframes cell-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%);
+  }
+}

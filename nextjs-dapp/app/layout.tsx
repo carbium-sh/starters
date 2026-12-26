@@ -1,26 +1,72 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
+import localFont from 'next/font/local'
+import { ThemeProvider } from 'next-themes'
+import './globals.css'
+import { AppHeader } from '@/components/app-header'
+import { Backdrop } from '@/components/backdrop'
 
-export const metadata: Metadata = { title: 'Carbium dapp', description: 'Connect a wallet, see what it holds and swap through Carbium' }
+// The fonts come with npm install, so a build asks no other host for them.
+const inter = localFont({
+  src: '../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2',
+  variable: '--font-inter',
+  weight: '100 900',
+})
+const spaceGrotesk = localFont({
+  src: '../node_modules/@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2',
+  variable: '--font-space-grotesk',
+  weight: '300 700',
+})
+const jetbrainsMono = localFont({
+  src: '../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2',
+  variable: '--font-jetbrains-mono',
+  weight: '100 800',
+  adjustFontFallback: false, // the fallback is a monospace, not Arial
+})
 
-const css = `
-:root { color-scheme: light dark; font-family: system-ui, sans-serif; }
-main { max-width: 42rem; margin: 3rem auto; padding: 0 1rem; display: grid; gap: 1rem; }
-section { border: 1px solid #8884; border-radius: 0.75rem; padding: 1rem; display: grid; gap: 0.5rem; }
-button, input { font: inherit; padding: 0.4rem 0.7rem; border-radius: 0.5rem; border: 1px solid #8886; }
-ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.25rem; }
-li { display: flex; align-items: center; gap: 0.5rem; }
-img { width: 1.25rem; height: 1.25rem; border-radius: 50%; }
-code { word-break: break-all; }
-.error { color: #d33; }
-`
+const title = 'Carbium Solana app'
+const description = 'Live Solana quotes, wallet holdings in USD and swaps that your own wallet signs.'
+// Vercel names the project's own address in this variable. Anywhere else, put your address here.
+const host = process.env.VERCEL_PROJECT_PRODUCTION_URL
+
+export const metadata: Metadata = {
+  metadataBase: new URL(host ? `https://${host}` : 'http://localhost:3000'),
+  title,
+  description,
+  openGraph: {
+    title,
+    description,
+    type: 'website',
+    url: '/',
+    images: [{ url: '/og-image.png', width: 1200, height: 630 }],
+  },
+  twitter: { card: 'summary_large_image' },
+}
+
+// The dark ground. components/theme-toggle.tsx changes it with the theme.
+export const viewport: Viewport = { themeColor: '#0e0e0e' }
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
-    <html lang="en">
-      <head>
-        <style>{css}</style>
-      </head>
-      <body>{children}</body>
+    <html
+      lang="en"
+      className={`${inter.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
+    >
+      <body className="isolate">
+        <a
+          href="#content"
+          className="fixed -top-20 left-4 z-50 bg-foreground px-4 py-3 text-sm font-medium text-ground focus:top-2"
+        >
+          Skip to content
+        </a>
+        <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false}>
+          <Backdrop />
+          <div className="mx-auto flex min-h-dvh max-w-[105rem] flex-col px-4 sm:px-8">
+            <AppHeader title={title} />
+            {children}
+          </div>
+        </ThemeProvider>
+      </body>
     </html>
   )
 }

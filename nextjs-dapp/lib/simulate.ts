@@ -3,6 +3,7 @@
 // calls that come from web pages.
 import 'server-only'
 import type { RpcApi } from '@carbium/sdk'
+import { HOW_TO_SET } from '@/lib/api'
 import { Refusal } from '@/lib/carbium'
 
 const RPC_URL = process.env.SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com'
@@ -25,7 +26,9 @@ async function simulateTransaction(...params: unknown[]): Promise<unknown> {
     .catch(() => undefined)
   if (!answer?.result) {
     const said = typeof answer?.error?.message === 'string' ? ` It said: ${answer.error.message}` : ''
-    throw new Refusal(502, `The RPC in SOLANA_RPC_URL did not simulate the transaction, so it is not passed on.${said}`)
+    const rpc = process.env.SOLANA_RPC_URL ? 'The RPC in SOLANA_RPC_URL' : 'Solana’s public RPC'
+    const fix = process.env.SOLANA_RPC_URL ? '' : ` Set SOLANA_RPC_URL to an RPC of your own. ${HOW_TO_SET}`
+    throw new Refusal(502, `${rpc} did not simulate the transaction, so your wallet was not opened.${said}${fix}`)
   }
   return answer.result
 }
