@@ -29,7 +29,11 @@ export function toBaseUnits(amount: string, decimals: number): string {
     /^(\d*)\.(\d*)$/.exec(text)
   const fraction = parts?.[2] ?? ''
   if (!parts || fraction.length > decimals) {
-    throw new Error(`Use a number like ${write(1234.5)}, up to ${decimals} decimals.`)
+    if (parts) throw new Error(`Use at most ${decimals} decimals.`)
+    if (point === '.' && /^\d{1,5},\d{1,5}$/.test(text)) {
+      throw new Error(`Use a point for decimals: ${text.replace(',', '.')}`)
+    }
+    throw new Error(`Use a number like ${write(1234.5)}`)
   }
   const base = (parts[1].replace(/\D/g, '') + fraction.padEnd(decimals, '0')).replace(/^0+/, '')
   if (!base) throw new Error('Enter an amount above 0.')
@@ -53,6 +57,14 @@ export function formatUnits(amount: string | number, decimals: number): string {
   const most = Math.min(decimals, units < 0.001 ? 20 : 6)
   if (units > 0 && units < 10 ** -most) return `<${write(10 ** -most, { maximumFractionDigits: most })}`
   return write(units, { maximumFractionDigits: most })
+}
+
+/** For a narrow column: rounded to four digits when it is longer than the column takes. */
+export function shortUnits(amount: number, decimals: number): string {
+  const exact = formatUnits(amount, decimals)
+  if (exact.length <= 16) return exact
+  const units = amount / 10 ** decimals
+  return write(units, { notation: units < 1 ? 'scientific' : 'compact', maximumSignificantDigits: 4 })
 }
 
 export const percent = (share: number) =>

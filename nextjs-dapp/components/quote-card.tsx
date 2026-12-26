@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, type FormEvent, type ReactNode } from 'react'
+import { useId, useRef, type FormEvent, type ReactNode } from 'react'
 import { useConnectedWallet } from '@solana/kit-plugin-wallet/react'
 import { HIGH_LOSS, lossOf, lossRefusal, TOKENS, type Side } from '@/lib/quote'
 import { received, useLiveQuote } from '@/lib/use-live-quote'
@@ -33,6 +33,9 @@ export function QuoteCard() {
   const quote = held?.quote
   const dim = status === 'live' || reviewing ? '' : 'opacity-45'
   const tooMuch = quote && lossRefusal(lossOf(quote))
+  // Something to review: a quote for a right amount, at a loss below the limit, with the network there to build it.
+  const usable = quote !== undefined && !tooMuch && live.online
+  const input = useRef<HTMLInputElement>(null)
   const stopped = status === 'paused' || status === 'failed'
 
   function submit(event: FormEvent) {
@@ -44,10 +47,11 @@ export function QuoteCard() {
 
   // The one button of a connected wallet: it reviews a live quote and renews one that has stopped.
   async function press() {
+    if (!live.online) return
     if (stopped) {
       clear()
       live.renew()
-    } else if (status === 'live' && held && connected && !tooMuch) {
+    } else if (status === 'live' && held && connected && usable) {
       if (await start(held, connected)) live.renew(true) // that quote is used: the next one stands ready
     }
   }
@@ -68,7 +72,14 @@ export function QuoteCard() {
           <QuoteDial
             expiresAt={status === 'live' ? held?.expiresAt : undefined}
             // With a wallet connected the main button renews. Without one it opens the wallets, so the dial does.
-            onRenew={stopped && !connected ? () => live.renew() : undefined}
+            onRenew={
+              stopped && !connected
+                ? () => {
+                    live.renew()
+                    input.current?.focus() // the arrow is gone once a quote loads
+                  }
+                : undefined
+            }
           />
         </div>
 
@@ -81,6 +92,7 @@ export function QuoteCard() {
           {(id, described) => (
             <div className="fit h-12 min-w-0 grow" style={{ ['--n' as string]: Math.max(amount.length, 4) }}>
               <input
+                ref={input}
                 id={id}
                 name="amount"
                 value={amount}
@@ -100,7 +112,7 @@ export function QuoteCard() {
           )}
         </Field>
 
-        <div className="relative z-10 -my-[1.4375rem] flex justify-center">
+        <div className="relative z-10 -my-[1.4375rem] flex w-11 @max-md:ml-3 @md:mx-auto">
           <button
             type="button"
             disabled={reviewing}
@@ -153,14 +165,18 @@ export function QuoteCard() {
             {review ? (
               <ReviewSteps review={review} />
             ) : (
-              // It scrolls when a split is long, so it takes the keyboard.
+              // On a wide page a long split scrolls, so it takes the keyboard. The ring is out here, where no mask fades it.
               <div
-                role="region"
-                aria-label="Route"
-                tabIndex={0}
-                className={`grow basis-32 overflow-y-auto transition-opacity ${dim}`}
+                className={`flex min-h-0 grow flex-col transition-opacity has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand-text ${dim}`}
               >
-                {quote && <RouteFlow quote={quote} />}
+                <div
+                  role="region"
+                  aria-label="Route"
+                  tabIndex={0}
+                  className="fade-cut flex grow flex-col outline-none lg:basis-32 lg:overflow-y-auto"
+                >
+                  {quote && <RouteFlow quote={quote} />}
+                </div>
               </div>
             )}
           </div>
@@ -175,7 +191,9 @@ export function QuoteCard() {
             type="button"
             id="review"
             // Not disabled: the focus stays here while a quote loads.
-            aria-disabled={!stopped && (status !== 'live' || reviewing || !!tooMuch || !connected.signer)}
+            aria-disabled={
+              !live.online || (!stopped && (status !== 'live' || reviewing || !usable || !connected.signer))
+            }
             onClick={press}
             className="button button-go corner"
           >
@@ -188,7 +206,7 @@ export function QuoteCard() {
                   : 'This account is read only'}
           </button>
         ) : (
-          <WalletButton main />
+          <WalletButton main off={!usable} />
         )}
       </form>
     </section>
@@ -229,11 +247,11 @@ function Message(props: {
   const less = live.held && partly(live.held.quote, live.held.asked.amount_in)
   if (less) return <p className="text-danger">{less}</p>
   const loss = quote ? lossOf(quote) : 0
-  if (loss === null) return <p>The price could not be compared with the market. Check it yourself before you sign.</p>
+  if (loss === null) return <p>The price could not be compared.</p>
   if (loss >= HIGH_LOSS) {
-    return <p className="text-danger">This swap is worth less than what you pay for it. A smaller amount loses less.</p>
+    return <p className="text-danger">A smaller amount would lose less.</p>
   }
-  return <p className="text-muted">Nothing moves before you confirm it in your own wallet.</p>
+  return <p className="text-muted">Your wallet asks before anything moves.</p>
 }
 
 function Field(props: {
@@ -248,10 +266,11 @@ function Field(props: {
   const id = useId()
   return (
     <div
-      className={`mt-3 border bg-inset px-4 py-3 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-brand-text ${gold ? 'border-b-quote' : ''}`}
+      className={`mt-3 border bg-inset px-4 py-3 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-brand-text ${gold ? 'border-b-2 border-b-quote' : ''}`}
     >
       <div className="flex flex-col gap-x-4 @md:flex-row @md:items-center">
-        <label htmlFor={id} className="shrink-0 whitespace-nowrap text-muted">
+        {/* On a phone the second label stands beside the round button. */}
+        <label htmlFor={id} className={`shrink-0 whitespace-nowrap text-muted ${gold ? '@max-md:pl-12' : ''}`}>
           {label}
         </label>
         <div className="flex min-w-0 grow items-center gap-3">
@@ -262,7 +281,10 @@ function Field(props: {
           </span>
         </div>
       </div>
-      <p id={`${id}-problem`} className={`label min-h-4 text-right ${problem ? 'text-danger' : ''}`}>
+      <p
+        id={`${id}-problem`}
+        className={`min-h-4 text-right text-xs whitespace-nowrap ${problem ? 'text-danger' : 'font-mono tracking-wide text-muted'}`}
+      >
         {problem ?? note}
       </p>
     </div>

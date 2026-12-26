@@ -14,8 +14,8 @@ const WALLETS = [
 const row = 'flex min-h-11 w-full items-center gap-3 px-3 text-left text-sm font-medium hover:bg-inset'
 const newTab = { target: '_blank', rel: 'noopener noreferrer' }
 
-/** main: as the main button of the quote card, which opens the same menu and has it as wide as itself. */
-export function WalletButton({ main = false }: { main?: boolean }) {
+/** main: as the main button of the quote card, its menu as wide as itself. off: there is nothing to review yet. */
+export function WalletButton({ main = false, off = false }: { main?: boolean; off?: boolean }) {
   const menuId = useId()
   const ready = useWalletReady()
   const address = useConnectedWallet(client)?.account.address
@@ -60,15 +60,17 @@ export function WalletButton({ main = false }: { main?: boolean }) {
       <button
         type="button"
         ref={trigger}
-        disabled={!ready}
-        onClick={() => setOpen(!open)}
+        disabled={!main && !ready}
+        aria-disabled={off || !ready}
+        // Off, it still closes a menu that is open.
+        onClick={() => setOpen(!open && !off && ready)}
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         aria-label={connected ? `Wallet ${address}` : undefined}
         className={main ? 'button button-go corner' : `button ${connected ? 'font-mono' : 'button-brand corner'}`}
       >
         {connected && <span className="size-2 bg-brand" />}
-        {connected ? shorten(address) : main ? 'Review in wallet' : 'Connect wallet'}
+        {connected ? shorten(address) : main ? 'Connect wallet to review' : 'Connect wallet'}
       </button>
       {open && (
         <div

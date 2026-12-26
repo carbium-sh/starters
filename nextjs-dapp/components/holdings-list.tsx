@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Portfolio } from '@/app/api/portfolio/route'
-import { dollars, formatUnits, write } from '@/lib/amount'
+import { dollars, shortUnits, write } from '@/lib/amount'
 import { TOKENS } from '@/lib/quote'
 import { shorten } from '@/lib/wallet'
 import { TokenLogo } from './token-logo'
@@ -23,7 +23,7 @@ export function HoldingsList({ portfolio }: { portfolio: Portfolio }) {
     mint: TOKENS.SOL.mint,
     symbol: 'SOL',
     detail: 'Solana',
-    amount: lamports == null ? 'Not available' : formatUnits(lamports, TOKENS.SOL.decimals),
+    amount: lamports == null ? 'Not available' : shortUnits(lamports, TOKENS.SOL.decimals),
     usd: solOf(portfolio),
   }
   const rows = [
@@ -31,7 +31,7 @@ export function HoldingsList({ portfolio }: { portfolio: Portfolio }) {
     ...tokens.map((token) => ({
       ...token,
       detail: shorten(token.mint), // anyone can name a token SOL: the mint tells them apart
-      amount: formatUnits(token.balance, token.decimals),
+      amount: shortUnits(token.balance, token.decimals),
     })),
   ].sort((a, b) => (b.usd ?? -1) - (a.usd ?? -1))
   const most = rows[0].usd || 1
@@ -45,22 +45,19 @@ export function HoldingsList({ portfolio }: { portfolio: Portfolio }) {
     <>
       {usdProblem && <p className="mt-3 text-sm text-danger">{usdProblem}</p>}
       {/* A scrolling region must take the keyboard, so it is focusable and named. */}
-      <div
-        role="region"
-        aria-label="Tokens held"
-        tabIndex={0}
-        className="overflow-y-auto max-lg:max-h-96 lg:min-h-56 lg:grow lg:basis-0"
-      >
-        <ul className="divide-y">
-          {rows.slice(0, shown).map((row) => (
-            <Row key={row.mint} {...row} share={(row.usd ?? 0) / most} />
-          ))}
-        </ul>
-        {hidden > 0 && (
-          <button type="button" onClick={() => setShown(shown + ROWS)} className="button my-2 w-full">
-            Show {Math.min(hidden, ROWS)} more of {write(hidden)}
-          </button>
-        )}
+      <div className="whole-rows">
+        <div role="region" aria-label="Tokens held" tabIndex={0} className="snap-y overflow-y-auto">
+          <ul className="divide-y">
+            {rows.slice(0, shown).map((row) => (
+              <Row key={row.mint} {...row} share={(row.usd ?? 0) / most} />
+            ))}
+          </ul>
+          {hidden > 0 && (
+            <button type="button" onClick={() => setShown(shown + ROWS)} className="button my-2 w-full">
+              Show {Math.min(hidden, ROWS)} more of {write(hidden)}
+            </button>
+          )}
+        </div>
       </div>
       {notes.length > 0 && <p className="label mt-3">{notes.join(' ')}</p>}
     </>
@@ -71,18 +68,18 @@ type RowProps = { mint: string; symbol: string; detail: string; amount: string; 
 
 function Row({ mint, symbol, detail, amount, usd, share }: RowProps) {
   return (
-    <li className="flex min-h-15 items-center gap-3 py-2 pr-1">
+    <li className="flex h-(--row) snap-start items-center gap-3">
       <TokenLogo mint={mint} symbol={symbol} size={32} />
-      <span translate="no" className="w-20 min-w-0 max-@md:grow">
+      <span translate="no" className="w-20 min-w-0 @max-md:grow">
         <span className="block truncate font-medium" title={symbol}>
           {symbol}
         </span>
         <span className="block font-mono text-xs whitespace-nowrap text-muted">{detail}</span>
       </span>
-      <span aria-hidden="true" className="h-2.5 min-w-8 grow bg-line max-@md:hidden">
+      <span aria-hidden="true" className="h-2.5 grow bg-line @max-md:hidden">
         <span className="block h-full bg-brand" style={{ width: `${share * 100}%` }} />
       </span>
-      <span className="min-w-24 shrink-0 text-right font-mono whitespace-nowrap tabular-nums">
+      <span className="w-30 shrink-0 text-right font-mono whitespace-nowrap tabular-nums">
         <span className="block text-sm font-medium">{usd == null ? 'No price' : dollars(usd)}</span>
         <span className="block text-xs text-muted">{amount}</span>
         {/* On a narrow card the bar lies under the amount. */}
@@ -96,9 +93,9 @@ function Row({ mint, symbol, detail, amount, usd, share }: RowProps) {
 
 /** While the holdings load: the shape of the list to come. */
 export const Rows = () => (
-  <div aria-hidden="true" className="grow divide-y">
+  <div aria-hidden="true" className="whole-rows divide-y overflow-hidden">
     {[70, 48, 30, 18].map((width) => (
-      <div key={width} className="flex h-15 items-center gap-3">
+      <div key={width} className="flex h-(--row) items-center gap-3">
         <div className="size-8 rounded-full bg-line motion-safe:animate-pulse" />
         <div className="h-4 w-20 bg-line motion-safe:animate-pulse" />
         <div className="grow">

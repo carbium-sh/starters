@@ -35,6 +35,7 @@ export async function POST(request: Request) {
         hop,
         percent,
         label: swapInfo.label,
+        from: swapInfo.inputMint,
         to: swapInfo.outputMint,
       })),
       notice,

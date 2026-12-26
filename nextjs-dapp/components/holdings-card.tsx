@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react'
 import { isAddress } from '@solana/kit'
 import { useConnectedWallet } from '@solana/kit-plugin-wallet/react'
 import type { Portfolio } from '@/app/api/portfolio/route'
@@ -19,6 +19,10 @@ export function HoldingsCard({ hasKey }: { hasKey: boolean }) {
   const [asked, setAsked] = useState<{ address?: string; read: number }>({ read: 0 })
   const show = (address?: string) => setAsked(({ read }) => ({ address, read: read + 1 }))
 
+  // Lives here, so that the links below can empty the field and put the focus in it: they go away once pressed.
+  const [text, setText] = useState('')
+  const field = useRef<HTMLInputElement>(null)
+
   if (!hasKey) return <NoKey />
   const owner = asked.address ?? own ?? EXAMPLE
   const links = [
@@ -27,7 +31,7 @@ export function HoldingsCard({ hasKey }: { hasKey: boolean }) {
   ]
   return (
     <Card>
-      <AddressField onAsk={show} />
+      <AddressField ref={field} text={text} onText={setText} onAsk={show} />
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4">
         <p className="label">Read only: looking signs nothing.</p>
         {links.map(
@@ -36,7 +40,11 @@ export function HoldingsCard({ hasKey }: { hasKey: boolean }) {
               <button
                 key={link[0]}
                 type="button"
-                onClick={() => show(link[1])}
+                onClick={() => {
+                  show(link[1])
+                  setText('')
+                  field.current?.focus()
+                }}
                 className="min-h-11 text-sm whitespace-nowrap underline underline-offset-4"
               >
                 {link[0]}
@@ -93,16 +101,22 @@ function NoKey() {
   )
 }
 
-function AddressField({ onAsk }: { onAsk: (address: string) => void }) {
+function AddressField(props: {
+  ref: Ref<HTMLInputElement>
+  text: string
+  onText: (text: string) => void
+  onAsk: (address: string) => void
+}) {
+  const { ref, text, onText, onAsk } = props
   const id = useId()
-  const [text, setText] = useState('')
-  const [problem, setProblem] = useState(false)
+  const [refused, setRefused] = useState<string>()
+  const problem = text !== '' && refused === text
 
   function submit(event: FormEvent) {
     event.preventDefault()
     const address = text.trim()
-    setProblem(!isAddress(address))
     if (isAddress(address)) onAsk(address)
+    else setRefused(text)
   }
 
   return (
@@ -112,13 +126,11 @@ function AddressField({ onAsk }: { onAsk: (address: string) => void }) {
       </label>
       <div className="mt-1.5 flex gap-2">
         <input
+          ref={ref}
           id={id}
           name="address"
           value={text}
-          onChange={(event) => {
-            setText(event.target.value)
-            setProblem(false)
-          }}
+          onChange={(event) => onText(event.target.value)}
           placeholder="Solana address…"
           autoComplete="off"
           autoCapitalize="none"
@@ -133,7 +145,7 @@ function AddressField({ onAsk }: { onAsk: (address: string) => void }) {
       </div>
       {problem && (
         <p id={`${id}-problem`} role="alert" className="mt-1.5 text-sm text-danger">
-          This is not a Solana address. It has 32 to 44 letters and digits.
+          This is not a Solana address.
         </p>
       )}
     </form>

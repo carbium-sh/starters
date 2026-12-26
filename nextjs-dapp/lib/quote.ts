@@ -23,8 +23,8 @@ export type Quote = Pick<
   /** The market value of both sides in USD. Null: there is no price for that side. */
   srcUsd: number | null
   dstUsd: number | null
-  /** to: the mint a leg pays out. Legs of the same hop share its input. */
-  route: { hop: number; percent: string; label: string; to: string }[]
+  /** from and to: the mints a leg takes and pays out. percent: its share of what its hop takes. */
+  route: { hop: number; percent: string; label: string; from: string; to: string }[]
 }
 
 /** Why this quote is not the one asked for: another pair, more input, or a lower minimum. */

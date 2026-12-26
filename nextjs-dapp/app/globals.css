@@ -27,7 +27,7 @@
   --muted: #54545c;
   --faint: #66666d;
   --brand-text: #8b2fbf;
-  --quote-text: #7d6125;
+  --quote-text: #141416; /* gold is no colour for text on white: there it is the bar beneath */
   --data-text: #1e71ab;
   --danger: #b91c1a;
   --wash: rgb(186 57 247 / 0.1);
@@ -114,6 +114,7 @@
 
   /* The one main button of the quote card. */
   .button-go {
+    --corner: #2ccfb0;
     @apply min-h-13 w-full border-go bg-go text-base font-semibold text-ink hover:bg-[#53dcc2] aria-disabled:cursor-not-allowed aria-disabled:border-line-strong aria-disabled:bg-inset aria-disabled:text-muted;
   }
 
@@ -142,6 +143,37 @@
     }
   }
 
+  /* A list of rows of one height that shows whole ones only: six on a phone, on a wide page as many as fit. */
+  .whole-rows {
+    --row: 4.25rem;
+
+    & > * {
+      max-height: calc(6 * var(--row));
+    }
+
+    @container (width >= 28rem) {
+      --row: 3.75rem;
+    }
+
+    @media (width >= 64rem) {
+      container-type: size;
+      flex: 1 0 14rem;
+
+      & > * {
+        max-height: round(down, 100cqh, var(--row));
+      }
+    }
+  }
+
+  /* A scrolling list fades where it is cut, and only there: at its end, or when all of it fits, there is no fade. */
+  .fade-cut {
+    @supports (animation-timeline: scroll()) {
+      mask-image: linear-gradient(to bottom, #000 calc(100% - var(--cut)), transparent);
+      animation: cut-end linear both;
+      animation-timeline: scroll(self);
+    }
+  }
+
   .label {
     @apply font-mono text-xs tracking-wide text-muted;
   }
@@ -151,6 +183,22 @@
 @media (prefers-reduced-motion: no-preference) {
   .cell {
     animation: cell-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
+@property --cut {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes cut-end {
+  from,
+  85% {
+    --cut: 3rem;
+  }
+  to {
+    --cut: 0px;
   }
 }
 

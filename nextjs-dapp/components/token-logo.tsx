@@ -6,10 +6,10 @@ import { CarbiumTokens } from '@carbium/sdk/tokens'
 // Carbium's token API needs no key, so the browser loads token logos from it directly.
 const tokenApi = new CarbiumTokens()
 
-/** A token's logo, or its first letter when it has none. The ring keeps a black logo visible on the dark ground. */
+/** A token's logo, or its first letter when it has none. The line on its edge keeps a black logo visible on the dark ground. */
 export function TokenLogo({ mint, symbol, size }: { mint: string; symbol: string; size: number }) {
   const [missing, setMissing] = useState(false)
-  const shared = 'shrink-0 rounded-full bg-inset ring-1 ring-faint'
+  const shared = 'shrink-0 rounded-full bg-inset outline-1 -outline-offset-1 outline-faint'
   if (missing) {
     return (
       <span

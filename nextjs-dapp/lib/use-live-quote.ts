@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { formatUnits, fromBaseUnits, toBaseUnits } from '@/lib/amount'
 import { api, messageOf } from '@/lib/api'
 import {
@@ -27,6 +27,15 @@ type State = {
 }
 
 export const other = (side: Side): Side => (side === 'SOL' ? 'USDC' : 'SOL')
+
+function onConnection(changed: () => void) {
+  addEventListener('online', changed)
+  addEventListener('offline', changed)
+  return () => {
+    removeEventListener('online', changed)
+    removeEventListener('offline', changed)
+  }
+}
 
 /** One quote, held to what was asked for. */
 async function askQuote(from: Side, amountIn: string): Promise<Held> {
@@ -59,6 +68,11 @@ export function useLiveQuote(still: boolean) {
   const asking = useRef<string>(undefined) // the question on its way: pressed twice, it is sent once
   const typing = useRef<ReturnType<typeof setTimeout>>(undefined)
   const touched = useRef(0)
+  const online = useSyncExternalStore(
+    onConnection,
+    () => navigator.onLine,
+    () => true,
+  )
 
   const ask = useCallback(async (side: Side, amountIn: string, silent = false) => {
     clearTimeout(typing.current)
@@ -126,6 +140,14 @@ export function useLiveQuote(still: boolean) {
     return () => clearTimeout(timer)
   }, [state, still, renew])
 
+  // Back on the network, a quote that failed is asked for again.
+  useEffect(() => {
+    if (state.status !== 'failed' || still) return
+    const again = () => renew(true)
+    addEventListener('online', again)
+    return () => removeEventListener('online', again)
+  }, [state.status, still, renew])
+
   function change(side: Side, text: string) {
     turn.current += 1
     asking.current = undefined
@@ -162,7 +184,7 @@ export function useLiveQuote(still: boolean) {
     }
   }
 
-  return { ...state, from, to: other(from), amount, problem, said, rates, type, turnAround, renew }
+  return { ...state, online, from, to: other(from), amount, problem, said, rates, type, turnAround, renew }
 }
 
 /** What the swap receives, for the field, in the token of the quote. */

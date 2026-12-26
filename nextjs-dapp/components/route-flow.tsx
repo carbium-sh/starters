@@ -5,36 +5,35 @@ import { TokenLogo } from './token-logo'
 
 const share = (percent: string) => (Number(percent) < 1 ? '<1%' : `${Math.round(Number(percent))}%`)
 
-/** The way of the money: one row per hop, from a token to the next one, and one line per venue that takes a share of it. */
+/** The way of the money: one row per pair of tokens in a hop, and in it one line per venue that takes a share. */
 export function RouteFlow({ quote }: { quote: Quote }) {
-  const hops = [...new Set(quote.route.map(({ hop }) => hop))].sort((a, b) => a - b)
-  const legsOf = (hop: number) => quote.route.filter((leg) => leg.hop === hop)
+  const rows = new Map<string, Quote['route']>()
+  for (const leg of quote.route.toSorted((a, b) => a.hop - b.hop)) {
+    const pair = `${leg.hop} ${leg.from} ${leg.to}`
+    rows.set(pair, [...(rows.get(pair) ?? []), leg])
+  }
   return (
-    <ol key={quote.quoteId} className="flex flex-col gap-4">
-      {hops.map((hop, index) => {
-        const legs = legsOf(hop)
-        const from = index ? legsOf(hops[index - 1])[0].to : quote.inputMint
-        return (
-          <li key={hop} className="flex items-stretch">
-            <Token mint={from} />
-            <ul
-              className={`flex min-w-0 grow flex-col justify-center gap-2 ${legs.length > 1 ? 'border-x border-quote/60' : ''}`}
-            >
-              {legs.map((leg, order) => (
-                <li key={order} className="flex min-w-0 items-center">
-                  <Line order={order} />
-                  <span translate="no" className="min-w-0 border bg-inset px-2.5 py-1.5 text-center text-sm">
-                    <span className="font-medium">{venueName(leg.label)}</span>{' '}
-                    <span className="font-mono text-xs text-quote-text">{share(leg.percent)}</span>
-                  </span>
-                  <Line order={order + 1} />
-                </li>
-              ))}
-            </ul>
-            <Token mint={legs[0].to} />
-          </li>
-        )
-      })}
+    <ol key={quote.quoteId} className="flex shrink-0 grow flex-col justify-evenly gap-4">
+      {[...rows].map(([key, legs]) => (
+        <li key={key} className="flex items-stretch">
+          <Token mint={legs[0].from} />
+          <ul
+            className={`flex min-w-0 grow flex-col justify-center gap-2 ${legs.length > 1 ? 'border-x border-quote/60' : ''}`}
+          >
+            {legs.map((leg, order) => (
+              <li key={order} className="flex min-w-0 items-center">
+                <Line order={order} />
+                <span translate="no" className="min-w-0 border bg-inset px-2.5 py-1.5 text-center text-sm">
+                  <span className="font-medium">{venueName(leg.label)}</span>{' '}
+                  <span className="font-mono text-xs text-quote-text">{share(leg.percent)}</span>
+                </span>
+                <Line order={order + 1} />
+              </li>
+            ))}
+          </ul>
+          <Token mint={legs[0].to} />
+        </li>
+      ))}
     </ol>
   )
 }
