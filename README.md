@@ -12,7 +12,7 @@ Get a free key at [carbium.sh](https://carbium.sh). [API docs](https://carbium.s
 | [rust-stream](rust-stream) | Prints each slot, and each transaction that touches the accounts you watch, from Carbon Stream as one JSON line. | Rust | DEV |
 | [python-pipeline](python-pipeline) | Loads a wallet's transaction history into SQLite and a CSV, adding only what is new on each run. | Python | FREE |
 | [webhook-receiver](webhook-receiver) | Receives Carbium webhook deliveries, checks each signature over the raw body, answers 200 and logs one line per transaction. | Go | DEV |
-| [wallet-notifier](wallet-notifier) | Posts one Discord or Slack line for each transaction of up to 10 wallets you watch over a WebSocket. | Python | FREE |
+| [wallet-notifier](wallet-notifier) | Posts one Discord or Slack line for each transaction and each coin payment of up to 3 wallets you watch over a WebSocket. | Python | FREE |
 
 The plan is the one your key needs for the first call. Every call goes to mainnet.
 
