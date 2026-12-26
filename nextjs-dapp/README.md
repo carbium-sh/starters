@@ -13,7 +13,7 @@ holds no private key.
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fcarbium-sh%2Fstarters%2Ftree%2Fmain%2Fnextjs-dapp&project-name=solana-swap-app&repository-name=solana-swap-app&env=CARBIUM_KEY&envDescription=A%20free%20service%20key%20from%20carbium.sh%20%28c_serv_...%29&envLink=https%3A%2F%2Fcarbium.sh)
 
 Vercel asks for one value, `CARBIUM_KEY`: a free service key (`c_serv_...`) from [carbium.sh](https://carbium.sh). Paste
-it and the app is live at your own address.
+it and the app is live at your own address. Its routes run in Frankfurt, close to Carbium's API: `vercel.json` says so.
 
 A new account's key works as it is. Add the free Quote module at [carbium.sh/modules](https://carbium.sh/modules) when you
 want a quote limit of your own: until then the app asks for quotes without the key, at the public limit of 30 calls a
