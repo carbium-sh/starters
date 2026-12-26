@@ -1,6 +1,6 @@
 {
   "title": "Wallet notifier",
-  "summary": "Posts one Discord or Slack line, with a link, for each transaction of up to 10 wallets you watch over a WebSocket.",
+  "summary": "Posts one Discord or Slack line, with a link, for each transaction and each coin payment of up to 3 wallets you watch over a WebSocket.",
   "language": "python",
   "image": "python:3.13-slim",
   "plan": "FREE",
