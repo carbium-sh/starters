@@ -4,13 +4,13 @@ A Next.js app that shows a live Solana quote to anyone, lists what any wallet ho
 server that is checked three times before the wallet opens. The visitor's own wallet signs and sends it; the app
 holds no private key.
 
-![Carbium Solana app](public/og-image.png)
+[![Carbium Solana app](public/og-image.png)](https://carbium-solana-app.vercel.app)
 
-**It runs on Solana mainnet with real funds.** Try it with a small amount.
+**[Open the live demo](https://carbium-solana-app.vercel.app).** It runs on Solana mainnet with real funds, so try a swap with a small amount.
 
 ## Deploy to Vercel
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fcarbium-sh%2Fstarters%2Ftree%2Fmain%2Fnextjs-dapp&project-name=solana-swap-app&repository-name=solana-swap-app&env=CARBIUM_KEY&envDescription=A%20free%20service%20key%20from%20carbium.sh%20%28c_serv_...%29&envLink=https%3A%2F%2Fcarbium.sh)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fcarbium-sh%2Fstarters%2Ftree%2Fmain%2Fnextjs-dapp&project-name=solana-swap-app&repository-name=solana-swap-app&env=CARBIUM_KEY&envDescription=A%20free%20service%20key%20from%20carbium.sh%20%28c_serv_...%29&envLink=https%3A%2F%2Fcarbium.sh&demo-title=Carbium%20Solana%20app&demo-description=A%20live%20Solana%20quote%20for%20every%20visitor%2C%20what%20any%20wallet%20holds%20in%20USD%2C%20and%20swaps%20checked%20three%20times%20before%20the%20wallet%20opens.&demo-url=https%3A%2F%2Fcarbium-solana-app.vercel.app&demo-image=https%3A%2F%2Fcarbium-solana-app.vercel.app%2Fog-image.png)
 
 Vercel asks for one value, `CARBIUM_KEY`: a free service key (`c_serv_...`) from [carbium.sh](https://carbium.sh). Paste
 it and the app is live at your own address. Its routes run in Frankfurt, close to Carbium's API: `vercel.json` says so.
