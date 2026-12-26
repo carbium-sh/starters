@@ -83,8 +83,8 @@ function Row({ mint, symbol, detail, amount, usd, share }: RowProps) {
         <span className="block text-sm font-medium">{usd == null ? 'No price' : dollars(usd)}</span>
         <span className="block text-xs text-muted">{amount}</span>
         {/* On a narrow card the bar lies under the amount. */}
-        <span aria-hidden="true" className="mt-1 flex h-1 justify-end bg-line @md:hidden">
-          <span className="bg-brand" style={{ width: `${share * 100}%` }} />
+        <span aria-hidden="true" className="mt-1 block h-1 bg-line @md:hidden">
+          <span className="block h-full bg-brand" style={{ width: `${share * 100}%` }} />
         </span>
       </span>
     </li>

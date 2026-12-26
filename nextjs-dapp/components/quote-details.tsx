@@ -66,7 +66,7 @@ function RateLine({ rates }: { rates: number[] }) {
   return (
     <div className="flex items-center gap-4 border-t pt-2">
       <p className="text-sm whitespace-nowrap text-muted">Rate, last quotes</p>
-      <svg viewBox="0 0 200 40" preserveAspectRatio="none" className="h-10 min-w-0 grow" aria-hidden="true">
+      <svg viewBox="0 0 200 40" preserveAspectRatio="none" className="h-10 w-0 grow" aria-hidden="true">
         <path d="M0 20H200" stroke="var(--line)" vectorEffect="non-scaling-stroke" />
         {rates.length > 1 && (
           <polyline

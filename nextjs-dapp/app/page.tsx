@@ -26,7 +26,7 @@ export default async function Home() {
             Our <span className="text-brand-text">Solana app.</span> Your Vercel.
           </h1>
           <div className="mt-3 flex flex-col gap-x-12 gap-y-5 lg:flex-row lg:items-center lg:justify-between">
-            <p className="max-w-2xl text-base leading-relaxed text-pretty text-muted sm:text-lg">
+            <p className="max-w-3xl text-base leading-relaxed text-pretty text-muted sm:text-lg">
               Get a live quote, see what a wallet holds, and review the swap in your own wallet.
             </p>
             <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-3">

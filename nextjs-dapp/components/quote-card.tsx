@@ -156,11 +156,11 @@ export function QuoteCard() {
           {live.said}
         </p>
 
-        <div className="mt-5 grid grow gap-x-8 gap-y-5 @xl:grid-cols-2">
+        <div className="mt-5 grid grow grid-cols-1 gap-x-8 gap-y-5 @xl:grid-cols-2">
           <div className={`transition-opacity ${dim}`}>
             <QuoteDetails quote={quote} rates={live.rates} loading={status === 'loading'} />
           </div>
-          <div className="flex min-h-40 flex-col">
+          <div className="flex min-h-28 flex-col @xl:min-h-40">
             <h3 className="label mb-3">{review ? 'Checks before your wallet opens' : 'Route'}</h3>
             {review ? (
               <ReviewSteps review={review} />
@@ -269,8 +269,7 @@ function Field(props: {
       className={`mt-3 border bg-inset px-4 py-3 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-brand-text ${gold ? 'border-b-2 border-b-quote' : ''}`}
     >
       <div className="flex flex-col gap-x-4 @md:flex-row @md:items-center">
-        {/* On a phone the second label stands beside the round button. */}
-        <label htmlFor={id} className={`shrink-0 whitespace-nowrap text-muted ${gold ? '@max-md:pl-12' : ''}`}>
+        <label htmlFor={id} className="shrink-0 whitespace-nowrap text-muted">
           {label}
         </label>
         <div className="flex min-w-0 grow items-center gap-3">
