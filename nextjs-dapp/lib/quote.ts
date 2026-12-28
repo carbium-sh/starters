@@ -39,7 +39,7 @@ export const refuseQuote = (quote: Quote, asked: Asked): string[] => quoteRefusa
  *     integrator fee. The router's own fee is not checked: the minimum output bounds it.
  * These are numbers and shapes. The bytes do not show which token accounts, and so which mints, the router takes from and
  * pays to: app/api/swap/route.ts checks that with a simulation, and the wallet's own preview shows it again.
- * Source: https://github.com/carbium-sh/carbium-js/blob/sdk-v0.2.8/packages/sdk/src/swap-check.ts
+ * Source: https://github.com/carbium-sh/carbium-js/blob/sdk-v0.2.11/packages/sdk/src/swap-check.ts
  */
 export const refuseTransaction = (transaction: string, user: string, quote: Quote, asked: Asked): string[] => [
   ...refuseQuote(quote, asked),
