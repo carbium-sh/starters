@@ -8,8 +8,6 @@ pnpm create carbium-app my-app --template node-indexer
 bun create carbium-app my-app --template node-indexer
 ```
 
-pnpm 11 and later take a new release only after a day; `--config.minimum-release-age=0` after `pnpm` skips the wait.
-
 ```
 create-carbium-app [folder] [-t|--template <name>] [-h|--help] [-v|--version]
 ```
