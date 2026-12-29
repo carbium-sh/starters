@@ -16,6 +16,7 @@ const VENUES: Record<string, string> = {
   'pump-curve': 'pump.fun',
   'pump-amm': 'PumpSwap',
   manifest: 'Manifest',
+  ordr: 'ordr.trade',
   'pancakeswap-v3': 'PancakeSwap v3',
   byreal: 'Byreal CLMM',
   xmm: 'Carbium xMM',
