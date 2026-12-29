@@ -106,9 +106,9 @@ repository on GitHub, Dependabot opens a weekly pull request for each update (`.
 
 ## Costs and limits
 
-- Carbium takes a router fee inside the transaction, already in the amounts shown: 0.02% between two of USDC, USDT, PYUSD,
-  USDG, USD1 and USDS, 0.05% on any other pair. The wallet also pays the network fee, the priority fee and the rent for any
-  token account the swap opens.
+- Carbium takes a router fee inside the transaction, already in the amounts shown: at most 0.05%, less or none on some
+  pairs (https://carbium.sh/docs/quote). The page shows each quote's own rate. The wallet also pays the network fee, the
+  priority fee and the rent for any token account the swap opens.
 - `quote`, `swap` and `prices` cost no credits. The free Quote module allows 10 a second per account. Free callers on one
   network share 20 requests a second.
 - One holdings read costs 1 credit, and serves everyone who looks at that address for 60 seconds. A free account makes up
