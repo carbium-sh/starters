@@ -29,6 +29,8 @@ pnpm create carbium-app my-app --template node-indexer
 bun create carbium-app my-app --template node-indexer
 ```
 
+pnpm 11 and later take a new release only after a day; `--config.minimum-release-age=0` after `pnpm` skips the wait.
+
 npm needs the `--` before `--template`. Leave the template out in a terminal and it asks. It copies the starter into a
 new, empty folder and prints the next steps: copy `.env.example` to `.env`, set your key, install and run. It never
 installs, runs git or writes a key.
