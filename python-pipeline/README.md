@@ -16,7 +16,7 @@ transaction. Each run adds only what is new, then exits.
 npm create carbium-app@latest my-pipeline -- --template python-pipeline
 cd my-pipeline
 # or: git clone https://github.com/carbium-sh/starters && cd starters/python-pipeline
-python3 -m venv .venv && . .venv/bin/activate
+python3 -m venv .venv && . .venv/bin/activate    # Debian and Ubuntu: sudo apt install python3-venv first
 pip install -r requirements.txt
 cp .env.example .env    # put your key after CARBIUM_KEY=
 python pipeline.py
