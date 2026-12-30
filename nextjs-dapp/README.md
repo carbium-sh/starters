@@ -110,7 +110,8 @@ repository on GitHub, Dependabot opens a weekly pull request for each update (`.
   pairs (https://carbium.sh/docs/quote). The page shows each quote's own rate. The wallet also pays the network fee, the
   priority fee and the rent for any token account the swap opens.
 - `quote`, `swap` and `prices` cost no credits. The free Quote module allows 10 a second per account. Free callers on one
-  network share 20 requests a second.
+  network share 20 requests a second. From 1 January 2027 every quote plan has a number of quotes a month
+  (https://carbium.sh/pricing.md). An open page asks for two a minute, so for a busy site look at the plans.
 - One holdings read costs 1 credit, and serves everyone who looks at that address for 60 seconds. A free account makes up
   to 3 a second.
 - Holdings show the first 1,000 assets, with USD values for the first 64 mints. The page says when a list is cut.

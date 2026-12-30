@@ -101,6 +101,11 @@ export function words(error: CarbiumError): string {
   }
   if (error.reason === 'CREDITS_PENDING')
     return 'The credits of this app’s Carbium account are still loading. Try again shortly.'
+  if (error.reason === 'FREE_QUOTES_SPENT') {
+    return 'This app’s free quotes of this month are used up. Its owner can take a quote plan at carbium.sh/modules, or they start again on the 1st.'
+  }
+  if (error.reason === 'QUOTES_SPENT')
+    return `This app’s quotes of this month are used up, so quotes are slower now. Try again ${wait}.`
   if (error.kind === 'rate_limit') return `This app’s Carbium key is at its rate limit. Try again ${wait}.`
   if (error.kind === 'credits') {
     return 'This app’s Carbium account is out of credits. Its owner can add some or change the plan at carbium.sh.'
