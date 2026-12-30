@@ -1,5 +1,7 @@
 # create-carbium-app
 
+The guide in your language: [Español](https://carbium.sh/es/sdk/starters) · [日本語](https://carbium.sh/ja/sdk/starters) · [Português](https://carbium.sh/pt/sdk/starters) · [한국어](https://carbium.sh/ko/sdk/starters) · [简体中文](https://carbium.sh/zh/sdk/starters) · [Bahasa Indonesia](https://carbium.sh/id/sdk/starters) · [Deutsch](https://carbium.sh/de/sdk/starters) · [Français](https://carbium.sh/fr/sdk/starters) · [Italiano](https://carbium.sh/it/sdk/starters)
+
 Starts a project on Carbium's Solana services from one of the [Carbium starters](https://github.com/carbium-sh/starters).
 
 ```sh
