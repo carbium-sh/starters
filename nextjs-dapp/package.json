@@ -15,7 +15,7 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
-    "@carbium/sdk": "0.2.14",
+    "@carbium/sdk": "0.2.17",
     "@fontsource-variable/inter": "6.0.0",
     "@fontsource-variable/jetbrains-mono": "6.0.0",
     "@fontsource-variable/space-grotesk": "6.0.0",
